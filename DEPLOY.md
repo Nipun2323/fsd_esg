@@ -263,6 +263,83 @@ quote.
 
 ---
 
+## One server with Docker Compose
+
+Everything on one Linux VM (a DigitalOcean droplet, Hetzner, Lightsail,
+an EC2 or GCE instance): Caddy in front with automatic HTTPS, the
+frontend and backend behind it, and MySQL on a Docker volume. No
+managed database, no per-request billing, and the browser talks to a
+single origin, so CORS and the API URL never need configuring.
+
+`docker-compose.prod.yml` and `Caddyfile` in the repo root are the
+whole setup. The database is not exposed; only ports 80 and 443 are.
+
+### 1. The server
+
+- Ubuntu 24.04 or Debian 12. 2 GB RAM is the floor: MySQL plus the
+  Python backend will not fit in 1 GB.
+- Open ports 22, 80 and 443 in the provider's firewall.
+- Point a DNS **A record** for your domain (e.g. `esg.example.com`) at
+  the server's public IP, and wait until `dig +short esg.example.com`
+  returns it. Caddy cannot get a certificate before that.
+
+### 2. Docker
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER    # log out and back in after this
+```
+
+### 3. Code and settings
+
+```bash
+git clone https://github.com/Nipun2323/fsd_esg.git
+cd fsd_esg
+cp .env.example .env    # or copy in the .env you already have
+nano .env
+```
+
+`.env` holds the database passwords, the JWT secret and the admin
+password. It is git-ignored; never commit it. Set `DOMAIN` to your
+domain. With no domain yet, set `DOMAIN=:80` to serve plain HTTP on the
+IP. That is fine for a demo, but logins then travel unencrypted.
+
+### 4. Start it
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps     # db and backend should say (healthy)
+curl https://esg.example.com/api/health
+```
+
+The first build takes a few minutes. With `SEED_ON_BOOT=true` the
+first start imports the 722-company dataset; the import is idempotent,
+but set it to `false` afterwards so restarts are faster.
+
+Sign in as `Admin` with `DEFAULT_ADMIN_PASSWORD` from `.env`. That
+password is only used to **create** the account on the first start.
+Changing it in `.env` later does not change the existing account.
+
+### 5. Running it
+
+```bash
+# Update to the latest code
+git pull && docker compose -f docker-compose.prod.yml up -d --build
+
+# Logs
+docker compose -f docker-compose.prod.yml logs -f backend
+
+# Back up the database
+docker compose -f docker-compose.prod.yml exec db \
+  sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" esg' > esg-$(date +%F).sql
+```
+
+`docker compose down` keeps the data. `down -v` **deletes the
+database**. There are no automatic backups; run the dump on a cron
+job and copy it off the server.
+
+---
+
 ## Before you go live
 
 - [ ] `DATABASE_URL` points at a managed database, not SQLite

@@ -1,0 +1,20 @@
+{$DOMAIN} {
+	encode gzip
+
+	# The frontend reads its API address from /config.js at runtime.
+	# Answering it here with the page's own origin keeps the API on the
+	# same host as the site, whatever DOMAIN is set to.
+	handle /config.js {
+		header Content-Type "application/javascript; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `window.__ESG_CONFIG__ = { apiBaseUrl: window.location.origin };`
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+}
