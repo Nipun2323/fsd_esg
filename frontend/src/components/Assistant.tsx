@@ -52,6 +52,16 @@ export function Assistant({ open, onClose }: { open: boolean; onClose: () => voi
     if (open) inputRef.current?.focus()
   }, [open])
 
+  // A new company starts a new conversation. The history is sent with
+  // each question, so one company's answers would otherwise be read as
+  // context for the next.
+  const companyId = company?.id ?? null
+  useEffect(() => {
+    abortRef.current?.abort()
+    setMessages([])
+    setBusy(false)
+  }, [companyId])
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, busy])

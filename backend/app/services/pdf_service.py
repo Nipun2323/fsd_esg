@@ -182,6 +182,12 @@ def _flat(t: str) -> str:
 # page furniture
 # ---------------------------------------------------------------------
 
+def _codes_for(codes: list[str], framework: str) -> str:
+    """Only the disclosure codes of the framework this report is prepared against."""
+    prefix = "BRSR" if framework == "BRSR" else "ESRS"
+    return ", ".join(c for c in codes if c.startswith(prefix)) or "—"
+
+
 def _make_painter(company_name: str, year: int, framework: str):
     label = f"{company_name} · ESG Report FY {year} · {framework}"
 
@@ -562,7 +568,7 @@ def build_report_pdf(
         policy_rows.append([
             METRICS_BY_KEY[key]["label"],
             Paragraph(f'<font color="#{col.hexval()[2:]}"><b>{state}</b></font>', st["cell_b"]),
-            ", ".join(METRICS_BY_KEY[key]["mapsTo"]),
+            _codes_for(METRICS_BY_KEY[key]["mapsTo"], framework),
         ])
     S.append(Spacer(1, 4 * mm))
     S.append(_figure(6, "Policy and oversight status", st))
@@ -574,9 +580,12 @@ def build_report_pdf(
     S += _section_head("06 · Compliance readiness", f"{framework} disclosure coverage", st)
     S.append(Paragraph(
         f"Of the {summary['mandatoryTotal']} mandatory {framework} disclosures, "
-        f"{summary['mandatoryTracked']} have a numeric metric behind them and are "
-        f"{summary['coverage']}% covered by the data on record. The remaining "
-        f"{summary['narrative']} disclosures in the framework require narrative, policy "
+        f"{summary['mandatoryTracked']} "
+        + ("has a numeric metric behind it and is" if summary["mandatoryTracked"] == 1
+           else "have a numeric metric behind them and are")
+        + f" {summary['coverage']}% covered by the data on record. "
+        f"{summary['narrative']} disclosures in the framework, mandatory and voluntary, "
+        "require narrative, policy "
         "or process statements that no figure can satisfy, and are listed below as "
         "needing narrative. A coverage figure of 100% would not mean the report is "
         "finished.", st["body"]))
@@ -619,7 +628,7 @@ def build_report_pdf(
         S.append(_figure(9, "High-priority data gaps", st))
         S.append(_data_table(
             ["Metric", "Pillar", "Blocks"],
-            [[g["label"], g["pillar"], ", ".join(g["blocks"])] for g in high],
+            [[g["label"], g["pillar"], _codes_for(g["blocks"], framework)] for g in high],
             [CONTENT_W * 0.34, CONTENT_W * 0.12, CONTENT_W * 0.54], st))
     S.append(PageBreak())
 

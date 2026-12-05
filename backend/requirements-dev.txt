@@ -1,0 +1,4 @@
+# Test dependencies. Install with: pip install -r requirements-dev.txt
+# Run from backend/:              python -m pytest tests
+-r requirements.txt
+pytest==9.2.0

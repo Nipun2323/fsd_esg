@@ -12,6 +12,13 @@ const num = (v: number | null | undefined): number | null =>
 const ratio = (a: number | null, b: number | null): number | null =>
   a === null || b === null || b === 0 ? null : (a / b) * 100
 
+// Energy content of fuel, kWh per litre: IPCC 2006 default net calorific
+// values (diesel 43.0 MJ/kg, motor gasoline 44.3 MJ/kg) at typical
+// densities (0.84 and 0.745 kg/L). Indicative. Mirrors calculator.py —
+// BRSR P6 and ESRS E1-5 both count fuel in total energy.
+export const DIESEL_KWH_PER_LITRE = (43.0 * 0.84) / 3.6
+export const PETROL_KWH_PER_LITRE = (44.3 * 0.745) / 3.6
+
 export interface CalcOptions {
   factors?: Record<string, number>
   previous?: EsgDataset | null
@@ -42,8 +49,14 @@ export function calculate(data: EsgDataset, opts: CalcOptions = {}): CalculatedM
       scope1 === null && scope2 === null ? null : (scope1 ?? 0) + (scope2 ?? 0)
 
     const employees = num(src.employees_total)
+    const fuelEnergy =
+      diesel === null && petrol === null
+        ? null
+        : (diesel ?? 0) * DIESEL_KWH_PER_LITRE + (petrol ?? 0) * PETROL_KWH_PER_LITRE
     const totalEnergy =
-      electricity === null && renewable === null ? null : (electricity ?? 0) + (renewable ?? 0)
+      electricity === null && renewable === null && fuelEnergy === null
+        ? null
+        : (electricity ?? 0) + (renewable ?? 0) + (fuelEnergy ?? 0)
 
     return {
       scope1,
@@ -86,7 +99,14 @@ export function calculate(data: EsgDataset, opts: CalcOptions = {}): CalculatedM
     ['scope1', 'Scope 1 emissions', 'E', 'tCO₂e', true, 'Diesel and petrol combusted'],
     ['scope2', 'Scope 2 emissions', 'E', 'tCO₂e', true, 'Grid electricity × CEA factor'],
     ['intensityPerEmployee', 'Emissions intensity', 'E', 'kgCO₂e/employee', true],
-    ['totalEnergy', 'Total energy consumed', 'E', 'kWh', true],
+    [
+      'totalEnergy',
+      'Total energy consumed',
+      'E',
+      'kWh',
+      true,
+      'Grid + renewable electricity + diesel and petrol (IPCC default calorific values)',
+    ],
     ['renewableShare', 'Renewable energy share', 'E', '%', false],
     ['waterIntensity', 'Water intensity', 'E', 'kL/employee', true],
     ['waterRecycledShare', 'Water recycled', 'E', '%', false],
@@ -108,8 +128,24 @@ export function calculate(data: EsgDataset, opts: CalcOptions = {}): CalculatedM
       unit,
       previous: prev && prev[k] !== null ? round(prev[k] as number) : undefined,
       lowerIsBetter,
-      basis,
+      basis: partialBasis(String(k), v) ?? basis,
     }))
+}
+
+/** Say so when a total is built from only part of its inputs. Mirrors calculator.py. */
+function partialBasis(key: string, values: Record<string, number | null>): string | undefined {
+  const has = (k: string) => num(values[k]) !== null
+  if (key === 'totalCo2') {
+    if (!has('electricity_kwh'))
+      return 'Scope 1 only — grid electricity not reported, so Scope 2 is missing'
+    if (!has('diesel_litres') && !has('petrol_litres'))
+      return 'Scope 2 only — fuel use not reported, so Scope 1 is missing'
+  }
+  if (key === 'scope1') {
+    if (!has('diesel_litres')) return 'Petrol only — diesel not reported'
+    if (!has('petrol_litres')) return 'Diesel only — petrol not reported'
+  }
+  return undefined
 }
 
 const round = (n: number) => Math.round(n * 100) / 100
@@ -147,7 +183,7 @@ export function scorePillars(
         performance = avg([
           pct(byKey.genderDiversity, 50),
           clamp01((byKey.trainingPerEmployee ?? 0) / 24),
-          byKey.ltifr === undefined ? 0.5 : clamp01(1 - byKey.ltifr / 10),
+          byKey.ltifr === undefined ? 0 : clamp01(1 - byKey.ltifr / 10),
         ])
       } else {
         const policies = [

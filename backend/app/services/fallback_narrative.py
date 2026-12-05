@@ -61,12 +61,24 @@ def compose(
             + f"This report covers FY {company.get('year')} and is structured against {standard}."
         )
         if (v := say("totalCo2")):
-            lines.append(
-                f"Total greenhouse gas emissions for the year were {v}, combining Scope 1 "
-                "fuel combustion with Scope 2 purchased electricity."
-            )
+            if "scope1" in by and "scope2" in by:
+                lines.append(
+                    f"Total greenhouse gas emissions for the year were {v}, combining "
+                    "Scope 1 fuel combustion with Scope 2 purchased electricity."
+                )
+            else:
+                present, absent = (
+                    ("Scope 1", "Scope 2 (purchased electricity)")
+                    if "scope1" in by
+                    else ("Scope 2", "Scope 1 (fuel combustion)")
+                )
+                lines.append(
+                    f"Reported greenhouse gas emissions were {v}, covering {present} only. "
+                    f"{absent} has not been reported, so this total understates the "
+                    "footprint."
+                )
         if (v := say("renewableShare")):
-            lines.append(f"Renewable sources supplied {v} of electricity consumed.")
+            lines.append(f"Renewable sources supplied {v} of total energy consumed.")
         if (v := say("genderDiversity")):
             lines.append(f"Women made up {v} of the workforce.")
         scores = score_pillars(values, previous)
@@ -79,8 +91,9 @@ def compose(
         high = [g for g in find_gaps(values) if g["severity"] == "high"]
         if high:
             lines.append(
-                f"{len(high)} high-priority data points remain unreported and are flagged "
-                "in the compliance view."
+                f"{len(high)} high-priority data "
+                + ("point remains" if len(high) == 1 else "points remain")
+                + " unreported and flagged in the compliance view."
             )
 
     elif section == "approach":
@@ -129,10 +142,14 @@ def compose(
             )
         en, ren = say("totalEnergy"), say("renewableShare")
         if en:
+            gj = by["totalEnergy"]["value"] * 0.0036  # 1 kWh = 3.6 MJ
             lines.append(
                 f"Total energy consumed was {en}"
+                + (f" ({gj:,.0f} GJ, the unit BRSR Principle 6 reports in)"
+                   if framework == "BRSR" else "")
                 + (f", of which {ren} came from renewable sources" if ren else "")
-                + "."
+                + ". The total counts grid and renewable electricity and the diesel and "
+                "petrol burned on site."
             )
         w, wr = say("waterIntensity"), say("waterRecycledShare")
         if w:
@@ -219,7 +236,8 @@ def compose(
         high = [g for g in find_gaps(values) if g["severity"] == "high"]
         if high:
             recs.append(
-                f"Close the {len(high)} high-priority data gaps first — "
+                ("Close the high-priority data gap first — " if len(high) == 1
+                 else f"Close the {len(high)} high-priority data gaps first — ")
                 + ", ".join(g["label"].lower() for g in high[:3])
                 + ". Without them the mandatory disclosures cannot be completed."
             )
@@ -260,6 +278,34 @@ def compose(
     return {"body": "\n\n".join(lines), "groundedIn": sorted(set(grounded))}
 
 
+_RATING_PILLARS = (
+    ("environment", "Environmental"),
+    ("social", "Social"),
+    ("governance", "Governance"),
+    ("total", "Overall"),
+)
+
+
+def _rating_line(label: str, r: dict | None) -> str | None:
+    if not r or r.get("grade") is None:
+        return None
+    extra = []
+    if r.get("score") is not None:
+        extra.append(f"score {r['score']:g}")
+    if r.get("percentile") is not None:
+        extra.append(f"percentile {r['percentile']:g}")
+    return f"• {label}: **{r['grade']}**" + (f" ({', '.join(extra)})" if extra else "")
+
+
+def _rating_note(rating: dict) -> str:
+    asof = rating.get("as_of")
+    return (
+        "These grades come from the third-party ESG rating dataset imported with the "
+        f"company list{f' (last processed {asof})' if asof else ''}. They are not a BRSR "
+        "or CSRD disclosure, and the platform does not recompute them."
+    )
+
+
 def answer(question: str, company: dict, values: dict, previous: dict | None) -> dict:
     """Keyword-routed response over the company's real figures."""
     calc = calculate(values, previous)
@@ -293,8 +339,10 @@ def answer(question: str, company: dict, values: dict, previous: dict | None) ->
         s = compliance.summarise(compliance.evaluate(values, "BRSR"), "BRSR")
         body = (
             f"For BRSR you have **{s['coverage']}% metric coverage** across the "
-            f"{s['mandatoryTracked']} mandatory disclosures this platform tracks numerically: "
-            f"{s['complete']} complete, {s['partial']} partial, {s['missing']} not started.\n\n"
+            f"{s['mandatoryTracked']} mandatory disclosures this platform tracks numerically. "
+            f"Across all {s['tracked']} tracked disclosures, voluntary leadership indicators "
+            f"included: {s['complete']} complete, {s['partial']} partial, "
+            f"{s['missing']} not started.\n\n"
             f"Read that carefully — BRSR has {s['mandatoryTotal']} mandatory disclosures in "
             f"total, so {s['mandatoryTotal'] - s['mandatoryTracked']} have no numeric metric "
             "behind them and still need writing up.\n\nBRSR has three sections: A general "
@@ -398,6 +446,78 @@ def answer(question: str, company: dict, values: dict, previous: dict | None) ->
             '• "How ready are we for BRSR?"\n'
             '• "Explain the CSRD requirements"'
         )
+
+    elif hit("energy", "renewable", "electricity", "power"):
+        en, ren = by.get("totalEnergy"), by.get("renewableShare")
+        citations = [k for k in ("totalEnergy", "renewableShare") if k in by]
+        body = (
+            f"Total energy consumed in FY {year} was **{format_value(en['value'], en['unit'])} kWh**"
+            + (f", {ren['value']:.1f}% of it from renewable sources" if ren else "")
+            + ". That counts grid and renewable electricity plus diesel and petrol, as BRSR "
+            "Principle 6 and ESRS E1 require."
+            if en
+            else f"No electricity or fuel figures have been entered for FY {year}."
+        )
+
+    elif hit("governance", "board", "independen", "policy", "policies", "corruption",
+             "whistleblow"):
+        rating = company.get("rating") or {}
+        parts: list[str] = []
+        if (line := _rating_line("Third-party governance grade", rating.get("governance"))):
+            parts.append(line)
+        bi, bd = by.get("boardIndependence"), by.get("boardDiversity")
+        if bi:
+            citations.append("boardIndependence")
+            parts.append(f"• Board independence: **{bi['value']:.1f}%**")
+        if bd:
+            citations.append("boardDiversity")
+            parts.append(f"• Women on the board: **{bd['value']:.1f}%**")
+        policy_keys = ("anti_corruption_policy", "whistleblower_policy",
+                       "grievance_mechanism", "board_esg_oversight")
+        held = [k for k in policy_keys if (values or {}).get(k) == 1]
+        known = [k for k in policy_keys if (values or {}).get(k) in (0, 1)]
+        if known:
+            parts.append(f"• Policies in force: **{len(held)} of {len(policy_keys)}** tracked")
+        if parts:
+            body = f"Governance for {name}:\n\n" + "\n".join(parts)
+            if rating.get("governance"):
+                body += "\n\n" + _rating_note(rating)
+            if not (bi or bd or known):
+                body += (
+                    f"\n\nNo board or policy figures have been entered for FY {year}, "
+                    "so BRSR Section B and ESRS G1 cannot be completed yet."
+                )
+        else:
+            body = (
+                f"No governance data is on record for {name} in FY {year} — no board "
+                "composition, no policy status and no third-party grade."
+            )
+
+    elif hit("rating", "grade", "rated", "esg", "doing", "perform", "overall"):
+        rating = company.get("rating") or {}
+        lines_ = [l for k, label in _RATING_PILLARS
+                  if (l := _rating_line(label, rating.get(k)))]
+        sc = score_pillars(values, previous)
+        has_data = any(v is not None for v in (values or {}).values())
+        if lines_:
+            body = (
+                f"Third-party ESG rating for {name}:\n\n" + "\n".join(lines_)
+                + "\n\n" + _rating_note(rating)
+            )
+            body += (
+                f"\n\nOn its own reported figures for FY {year}, internal readiness is "
+                f"**{overall_score(sc)}/100**."
+                if has_data
+                else f"\n\nNo activity data (energy, water, workforce, board) has been "
+                f"entered or extracted for FY {year}, so I can't add anything beyond the grades."
+            )
+        else:
+            body = (
+                f"Internal readiness for FY {year}: **{overall_score(sc)}/100** overall.\n\n"
+                + "\n".join(f"• {s['label']}: {s['value']}" for s in sc)
+                + "\n\nThis blends how complete the data is with how the numbers compare "
+                "against internal targets. It is not a rating from any agency."
+            )
 
     else:
         body = (

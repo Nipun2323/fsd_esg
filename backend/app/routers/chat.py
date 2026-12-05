@@ -47,7 +47,13 @@ def _find_company(db: Session, text: str) -> Company | None:
             return hit
 
     # 2. The longest candidate phrase that matches a known name.
-    words = [w for w in re.findall(r"[A-Za-z0-9&.'-]+", cleaned)]
+    # "Disney's emissions" should find Disney: drop possessives and the
+    # trailing punctuation that ends a question.
+    words = [
+        re.sub(r"(?:'s|’s|')$", "", w).rstrip(".")
+        for w in re.findall(r"[A-Za-z0-9&.'’-]+", cleaned)
+    ]
+    words = [w for w in words if w]
     for size in range(min(5, len(words)), 0, -1):
         for start in range(len(words) - size + 1):
             phrase = " ".join(words[start : start + size])
@@ -160,6 +166,7 @@ def chat(
                            "percentile": r.governance_percentile},
             "total": {"score": r.total_score, "grade": r.total_grade,
                       "percentile": r.total_percentile},
+            "as_of": r.last_processing_date,
         }
 
     ctx = {

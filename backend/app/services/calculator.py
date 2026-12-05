@@ -12,6 +12,14 @@ from app.catalogue import CALCULATED_LABELS, DEFAULT_FACTORS, METRICS
 
 Number = float | int | None
 
+# Energy content of fuel, kWh per litre: IPCC 2006 default net calorific
+# values (diesel 43.0 MJ/kg, motor gasoline 44.3 MJ/kg) at typical
+# densities (0.84 and 0.745 kg/L). Indicative — use the fuel supplier's
+# figure where you have it. Needed because BRSR P6 and ESRS E1-5 both
+# count fuel in total energy, not just electricity.
+DIESEL_KWH_PER_LITRE = 43.0 * 0.84 / 3.6     # ≈ 10.03
+PETROL_KWH_PER_LITRE = 44.3 * 0.745 / 3.6    # ≈ 9.17
+
 
 def _num(v) -> float | None:
     """A value counts only if it is a real number. None, '' and NaN do not."""
@@ -51,8 +59,15 @@ def _derive(values: dict, f: dict[str, float]) -> dict[str, float | None]:
     )
 
     total_co2 = None if scope1 is None and scope2 is None else (scope1 or 0) + (scope2 or 0)
+    fuel_energy = (
+        None
+        if diesel is None and petrol is None
+        else (diesel or 0) * DIESEL_KWH_PER_LITRE + (petrol or 0) * PETROL_KWH_PER_LITRE
+    )
     total_energy = (
-        None if electricity is None and renewable is None else (electricity or 0) + (renewable or 0)
+        None
+        if electricity is None and renewable is None and fuel_energy is None
+        else (electricity or 0) + (renewable or 0) + (fuel_energy or 0)
     )
     training = _num(values.get("training_hours"))
     injuries = _num(values.get("ltifr"))
@@ -90,7 +105,8 @@ _ROWS: list[tuple[str, str, str, str, bool | None, str | None]] = [
     ("scope1", "Scope 1 emissions", "E", "tCO₂e", True, "Diesel and petrol combusted"),
     ("scope2", "Scope 2 emissions", "E", "tCO₂e", True, "Grid electricity × CEA factor"),
     ("intensityPerEmployee", "Emissions intensity", "E", "kgCO₂e/employee", True, None),
-    ("totalEnergy", "Total energy consumed", "E", "kWh", True, None),
+    ("totalEnergy", "Total energy consumed", "E", "kWh", True,
+     "Grid + renewable electricity + diesel and petrol (IPCC default calorific values)"),
     ("renewableShare", "Renewable energy share", "E", "%", False, None),
     ("waterIntensity", "Water intensity", "E", "kL/employee", True, None),
     ("waterRecycledShare", "Water recycled", "E", "%", False, None),
@@ -125,10 +141,32 @@ def calculate(
         }
         if prev and prev[key] is not None:
             row["previous"] = _round(prev[key])
+        basis = _partial_basis(key, values or {}) or basis
         if basis:
             row["basis"] = basis
         out.append(row)
     return out
+
+
+def _partial_basis(key: str, values: dict) -> str | None:
+    """
+    Say so when a total is built from only part of its inputs.
+
+    Without this a report reads "Scope 1 + Scope 2" over a figure that
+    holds Scope 1 alone, and understates the footprint without a word.
+    """
+    has = lambda k: _num(values.get(k)) is not None  # noqa: E731
+    if key == "totalCo2":
+        if not has("electricity_kwh"):
+            return "Scope 1 only — grid electricity not reported, so Scope 2 is missing"
+        if not (has("diesel_litres") or has("petrol_litres")):
+            return "Scope 2 only — fuel use not reported, so Scope 1 is missing"
+    if key == "scope1":
+        if not has("diesel_litres"):
+            return "Petrol only — diesel not reported"
+        if not has("petrol_litres"):
+            return "Diesel only — petrol not reported"
+    return None
 
 
 def _clamp01(n: float) -> float:
@@ -169,7 +207,7 @@ def score_pillars(values: dict, previous: dict | None = None) -> list[dict]:
                 performance = _avg([
                     _pct(calc.get("genderDiversity"), 50),
                     _clamp01((calc.get("trainingPerEmployee") or 0) / 24),
-                    0.5 if calc.get("ltifr") is None else _clamp01(1 - calc["ltifr"] / 10),
+                    0.0 if calc.get("ltifr") is None else _clamp01(1 - calc["ltifr"] / 10),
                 ])
             else:
                 policies = [
