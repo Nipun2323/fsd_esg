@@ -83,6 +83,11 @@ def startup() -> None:
     finally:
         db.close()
 
+    if settings.import_companies_if_empty:
+        from app.services.company_import import import_if_empty
+
+        import_if_empty()
+
     log.info("Database: %s", settings.database_url.split("://")[0])
 
 

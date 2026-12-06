@@ -27,12 +27,6 @@ services:
       - key: SECRET_KEY
         generateValue: true
 
-      # Import the 722 companies on the first boot. Set this back to
-      # false in the dashboard once the first deploy has succeeded,
-      # otherwise every cold start re-runs the import.
-      - key: SEED_ON_BOOT
-        value: "true"
-
       # Set these in the dashboard — never commit them.
       - key: DEFAULT_ADMIN_PASSWORD
         sync: false

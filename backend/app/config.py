@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     default_admin_username: str = "Admin"
     default_admin_password: str = "12345"
 
+    # --- data ---------------------------------------------------------
+    # Import the bundled 722-company dataset on startup when the companies
+    # table is empty. A one-off: once companies exist it does nothing.
+    import_companies_if_empty: bool = True
+
     # --- misc -----------------------------------------------------------
     cors_origins: str = "http://localhost:5173,http://localhost:4173"
     max_upload_mb: int = 20

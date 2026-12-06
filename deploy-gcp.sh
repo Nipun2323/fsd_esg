@@ -107,16 +107,10 @@ gcloud run deploy "$SERVICE" \
   --timeout 300 \
   --max-instances 3 \
   --set-secrets "$SECRET_REFS" \
-  --set-env-vars "DEFAULT_ADMIN_PASSWORD=${ADMIN_PW},SEED_ON_BOOT=true,CORS_ORIGINS=*" \
+  --set-env-vars "DEFAULT_ADMIN_PASSWORD=${ADMIN_PW},CORS_ORIGINS=*" \
   --quiet
 
 URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
-
-# Seeding is for the first boot only; leaving it on makes every cold
-# start re-import the dataset.
-say "Turning off boot-time seeding…"
-gcloud run services update "$SERVICE" --region "$REGION" \
-  --remove-env-vars SEED_ON_BOOT --quiet >/dev/null
 
 # ---------------------------------------------------------------- verify
 echo

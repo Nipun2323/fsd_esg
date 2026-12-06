@@ -224,7 +224,7 @@ to a managed database before deploying. See `DEPLOY.md`.
 | `DEFAULT_ADMIN_PASSWORD` | `12345` | Published in this repository |
 | `SECRET_KEY` | random per process | Unset means tokens die on restart |
 | `CORS_ORIGINS` | localhost | Must list the deployed frontend's exact origin |
-| `SEED_ON_BOOT` | `false` | `true` only for a first deploy |
+| `IMPORT_COMPANIES_IF_EMPTY` | `true` | Imports the 722 companies on first start against an empty database |
 
 ### Known gaps
 

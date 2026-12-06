@@ -38,7 +38,7 @@ services:
       DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:?set DEFAULT_ADMIN_PASSWORD in .env}
       # Same origin as the frontend, so no cross-origin caller needs allowing.
       CORS_ORIGINS: ""
-      SEED_ON_BOOT: ${SEED_ON_BOOT:-false}
+      IMPORT_COMPANIES_IF_EMPTY: ${IMPORT_COMPANIES_IF_EMPTY:-true}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health', timeout=4)"]
       interval: 15s

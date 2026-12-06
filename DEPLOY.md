@@ -69,17 +69,11 @@ gcloud run deploy fsd-esg-api \
   --region asia-south1 \
   --allow-unauthenticated \
   --set-secrets "DATABASE_URL=database-url:latest,SECRET_KEY=jwt-secret:latest" \
-  --set-env-vars "DEFAULT_ADMIN_PASSWORD=pick-something-real,SEED_ON_BOOT=true"
+  --set-env-vars "DEFAULT_ADMIN_PASSWORD=pick-something-real"
 ```
 
-`SEED_ON_BOOT=true` imports the 722 companies on first start. **Remove
-it after the first successful deploy** — otherwise every new instance
-re-runs the import on cold start, which is slow and pointless:
-
-```bash
-gcloud run services update fsd-esg-api --region asia-south1 \
-  --remove-env-vars SEED_ON_BOOT
-```
+The 722 companies are imported automatically on the first start,
+while the database is still empty.
 
 Note the service URL it prints.
 
@@ -125,8 +119,6 @@ database, builds `backend/Dockerfile` and gives you a URL.
 `SECRET_KEY` is generated for you and `DATABASE_URL` is wired to the
 database automatically.
 
-After the first deploy succeeds, set `SEED_ON_BOOT` to `false` in the
-dashboard — otherwise every cold start re-imports the dataset.
 
 ### What the free tier costs you
 
@@ -164,12 +156,8 @@ fly secrets set \
 fly deploy
 ```
 
-Seed the dataset once the app is up, as a one-off rather than on every
-boot:
-
-```bash
-fly ssh console -C "python -m scripts.import_companies"
-```
+The first start imports the 722 companies into the empty database by
+itself.
 
 Then narrow CORS to the frontend's origin:
 
@@ -205,8 +193,7 @@ az containerapp up \
   --source ./backend \
   --ingress external --target-port 8080 \
   --env-vars DATABASE_URL=secretref:database-url \
-             SECRET_KEY=secretref:jwt-secret \
-             SEED_ON_BOOT=true
+             SECRET_KEY=secretref:jwt-secret
 ```
 
 Database: **Azure Database for PostgreSQL flexible server** (or MySQL —
@@ -308,9 +295,8 @@ docker compose -f docker-compose.prod.yml ps     # db and backend should say (he
 curl https://esg.example.com/api/health
 ```
 
-The first build takes a few minutes. With `SEED_ON_BOOT=true` the
-first start imports the 722-company dataset; the import is idempotent,
-but set it to `false` afterwards so restarts are faster.
+The first build takes a few minutes. The first start imports the
+722-company dataset into the empty database by itself.
 
 Sign in as `Admin` with `DEFAULT_ADMIN_PASSWORD` from `.env`. That
 password is only used to **create** the account on the first start.
@@ -347,7 +333,6 @@ job and copy it off the server.
 - [ ] No secret in a `VITE_` variable — those are compiled into the
       JavaScript bundle and readable by anyone who opens the page
 - [ ] `CORS_ORIGINS` lists the deployed frontend's exact origin
-- [ ] `SEED_ON_BOOT` removed after the first deploy
 - [ ] Health check pointed at `/api/health`
 
 ## Checking a deployment

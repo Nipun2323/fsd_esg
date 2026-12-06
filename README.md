@@ -122,8 +122,7 @@ cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
-python -m scripts.import_companies                   # loads 722 companies
-uvicorn app.main:app --reload                        # http://localhost:8000
+uvicorn app.main:app --reload                        # http://localhost:8000; imports 722 companies on first start
 ```
 
 **Terminal 2 — frontend**
@@ -253,7 +252,9 @@ headcount. Emissions cannot be derived from it. That is why a company
 shows a ratings view until someone uploads its report, and the full
 emissions dashboard afterwards.
 
-Importing is idempotent and auto-detects two CSV layouts:
+The bundled 722 companies load automatically on the first start against
+an empty database. To refresh them or load another file (idempotent,
+auto-detects two CSV layouts):
 
 ```bash
 cd backend && python -m scripts.import_companies [path/to/file.csv]

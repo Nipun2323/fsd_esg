@@ -13,8 +13,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 cp .env.example .env                 # then edit it, see below
-python -m scripts.import_companies   # loads data/companies.csv
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload        # first start imports the 722 companies
 ```
 
 API on <http://localhost:8000>, interactive docs at
@@ -109,6 +108,10 @@ bearer token. A company login reaches only its own company; the admin
 reaches all.
 
 ## Importing data
+
+The bundled `data/companies.csv` is imported automatically the first
+time the API starts against an empty database
+(`IMPORT_COMPANIES_IF_EMPTY=true`). To refresh it or load another file:
 
 ```bash
 python -m scripts.import_companies [path/to/file.csv]

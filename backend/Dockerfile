@@ -25,9 +25,7 @@ USER app
 ENV PORT=8080
 EXPOSE 8080
 
-# Seeding is OFF by default. On a platform that runs several instances,
-# every one of them would otherwise import the dataset on boot, which
-# is slow and pointless. Set SEED_ON_BOOT=true for the first deploy, or
-# run `python -m scripts.import_companies` once as a job.
+# The API imports the company dataset itself on first start against an
+# empty database; nothing to run by hand.
 COPY docker-entrypoint.sh /usr/local/bin/entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
