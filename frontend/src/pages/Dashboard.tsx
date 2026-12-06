@@ -5,12 +5,14 @@ import {
   ArrowRight,
   ArrowUpRight,
   Building2,
+  FileDown,
   FileUp,
   Minus,
   Plus,
   Search,
   TriangleAlert,
 } from 'lucide-react'
+import { api } from '@/api/client'
 import { useApp } from '@/lib/store'
 import { formatValue } from '@/lib/calculator'
 import { CompanySearch } from '@/components/CompanySearch'
@@ -86,6 +88,57 @@ function StatTile({
         <Delta value={value} previous={previous} lowerIsBetter={lowerIsBetter} />
       </div>
     </Card>
+  )
+}
+
+/** Downloads a PDF for this company: the full report, or its ratings profile. */
+function MakeReportButton({
+  companyId,
+  year,
+  framework,
+  full,
+}: {
+  companyId: number
+  year: number
+  framework: 'BRSR' | 'CSRD'
+  full: boolean
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const make = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { blob, filename } = await api.makeReport(companyId, year, framework)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex max-w-xs flex-col items-end gap-1">
+      <Button variant="primary" onClick={() => void make()} disabled={busy}>
+        {busy ? <Spinner size={14} /> : <FileDown size={14} aria-hidden />}
+        Make report
+      </Button>
+      <p className="text-right text-[11px] text-ink-muted">
+        {full ? `Full ${framework} report as PDF` : 'Ratings profile as PDF'}
+      </p>
+      {error && (
+        <p className="text-right text-[11px]" style={{ color: 'var(--critical)' }}>
+          {error}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -207,15 +260,23 @@ export default function Dashboard() {
             </p>
           </div>
         </div>
-        <Link to="/compliance" className="text-right">
-          <p className="text-xs text-ink-2">{framework} metric coverage</p>
-          <p className="tnum text-2xl font-semibold tracking-tight text-ink">
-            {compliance.coverage}%
-          </p>
-          <p className="text-[11px] text-ink-muted">
-            {compliance.mandatoryTracked} of {compliance.mandatoryTotal} mandatory tracked
-          </p>
-        </Link>
+        <div className="flex items-end gap-5">
+          <MakeReportButton
+            companyId={company.id}
+            year={year}
+            framework={framework}
+            full={dashboard.hasActivityData}
+          />
+          <Link to="/compliance" className="text-right">
+            <p className="text-xs text-ink-2">{framework} metric coverage</p>
+            <p className="tnum text-2xl font-semibold tracking-tight text-ink">
+              {compliance.coverage}%
+            </p>
+            <p className="text-[11px] text-ink-muted">
+              {compliance.mandatoryTracked} of {compliance.mandatoryTotal} mandatory tracked
+            </p>
+          </Link>
+        </div>
       </div>
 
       {!dashboard.hasActivityData && (

@@ -60,6 +60,7 @@ if "*" in _origins:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition"],
     )
 else:
     app.add_middleware(
@@ -68,6 +69,7 @@ else:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition"],
     )
 
 for r in (auth.router, companies.router, uploads.router, reports.router, chat.router, meta.router):

@@ -136,3 +136,28 @@ def test_chat_endpoint(db, mills):
     body = r.json()
     assert "Hazardous waste: 118 t" in body["content"]
     assert body["companyId"] == mills.id
+
+
+def test_make_report_for_any_company(db, mills):
+    """One click: full report with figures, ratings profile with only a rating."""
+    from tests.test_company_create import _token
+
+    client = TestClient(app)
+    h = {"Authorization": f"Bearer {_token(True)}"}
+
+    full = client.post(f"/api/reports/auto?companyId={mills.id}&year=2025&framework=BRSR", headers=h)
+    assert full.status_code == 200 and full.content[:5] == b"%PDF-"
+    assert "-2025-brsr.pdf" in full.headers["content-disposition"]
+    report = client.get(f"/api/reports?companyId={mills.id}&year=2025&framework=BRSR", headers=h).json()
+    assert all(s["body"] for s in report["sections"])  # every section drafted
+
+    tesla = db.query(Company).filter(Company.ticker == "TSLA").one()
+    prof = client.post(f"/api/reports/auto?companyId={tesla.id}&year=2025&framework=BRSR", headers=h)
+    assert prof.status_code == 200 and prof.content[:5] == b"%PDF-"
+    assert "esg-ratings-profile.pdf" in prof.headers["content-disposition"]
+
+    bare = Company(name=f"Nothing Yet Ltd {uuid.uuid4().hex[:6]}")
+    db.add(bare)
+    db.commit()
+    none = client.post(f"/api/reports/auto?companyId={bare.id}&year=2025&framework=BRSR", headers=h)
+    assert none.status_code == 422 and "Data entry" in none.json()["detail"]

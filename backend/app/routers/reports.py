@@ -78,7 +78,10 @@ def get_or_create(
     ensure_company_access(user, companyId)
     if db.get(Company, companyId) is None:
         raise HTTPException(status_code=404, detail="Company not found")
+    return _out(_get_or_create(db, companyId, year, framework))
 
+
+def _get_or_create(db: Session, companyId: int, year: int, framework: str) -> Report:
     report = db.scalar(
         select(Report).where(
             Report.company_id == companyId,
@@ -96,7 +99,7 @@ def get_or_create(
     elif _reconcile(report):
         db.commit()
         db.refresh(report)
-    return _out(report)
+    return report
 
 
 def _out(r: Report) -> ReportOut:
@@ -177,10 +180,13 @@ def export_pdf(
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found")
     ensure_company_access(user, report.company_id)
-
     company = db.scalar(
         select(Company).options(selectinload(Company.rating)).where(Company.id == report.company_id)
     )
+    return _render_pdf(db, report, company)
+
+
+def _render_pdf(db: Session, report: Report, company: Company) -> Response:
     values, _ = _values(db, report.company_id, report.year)
 
     # Multi-year series for the emissions chart.
@@ -225,10 +231,103 @@ def export_pdf(
         rating=rating,
         history=history,
     )
-    slug = "".join(ch if ch.isalnum() else "-" for ch in company.name.lower()).strip("-")
-    filename = f"{slug}-{report.year}-{report.framework.lower()}.pdf"
+    filename = f"{_slug(company.name)}-{report.year}-{report.framework.lower()}.pdf"
     return Response(
         content=pdf,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _slug(name: str) -> str:
+    return "".join(ch if ch.isalnum() else "-" for ch in name.lower()).strip("-")
+
+
+@router.post("/auto")
+def make_report(
+    companyId: int = Query(...),
+    year: int = Query(...),
+    framework: Framework = Query(default="BRSR"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """
+    One click from the dashboard to a PDF, for any company.
+
+    With figures on record: the full BRSR/CSRD report, every section drafted
+    from those figures (sections someone has edited by hand are kept). For a
+    requested year with no figures, the latest year that has them is used.
+
+    With only an imported rating: a ratings profile — grades, percentiles,
+    industry rank and peers — and what a full report would still need.
+    """
+    ensure_company_access(user, companyId)
+    company = db.scalar(
+        select(Company).options(selectinload(Company.rating)).where(Company.id == companyId)
+    )
+    if company is None:
+        raise HTTPException(status_code=404, detail="Company not found")
+
+    years = sorted(db.scalars(
+        select(EsgDataset.year).where(EsgDataset.company_id == companyId)
+    ).all())
+    if years:
+        target = year if year in years else years[-1]
+        report = _get_or_create(db, companyId, target, framework)
+        values, previous = _values(db, companyId, target)
+        ctx = _company_ctx(company, target)
+        sections = [dict(s) for s in report.sections]
+        now = datetime.now(timezone.utc).isoformat()
+        for s in sections:
+            if s.get("edited") and s.get("body"):
+                continue
+            result = compose(s["key"], ctx, values, previous, framework)
+            s.update({"body": result["body"], "groundedIn": result["groundedIn"],
+                      "generatedAt": now, "edited": False})
+        report.sections = sections
+        db.commit()
+        db.refresh(report)
+        return _render_pdf(db, report, company)
+
+    if company.rating is None:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"There is nothing to report on for {company.name} yet: it has no ESG "
+                "figures and no imported rating. Enter its figures on Data entry, or "
+                "upload its annual or sustainability report, then try again."
+            ),
+        )
+
+    from app.services.assistant import Universe, rating_dict
+    from app.services.pdf_service import build_rating_pdf
+
+    uni = Universe(db)
+    key = uni.peer_industry(company)
+    group = [c for c in uni.peers(company) if c.rating]
+    pillars = ("environment", "social", "governance", "total")
+    peers = [
+        {
+            "id": c.id, "name": c.name, "ticker": c.ticker,
+            "scores": {p: getattr(c.rating, f"{p}_score") for p in pillars},
+            "grades": {p: getattr(c.rating, f"{p}_grade") for p in pillars},
+        }
+        for c in group
+    ]
+    pdf = build_rating_pdf(
+        company={
+            "id": company.id, "name": company.name,
+            "ticker": (company.ticker or "").upper() or None,
+            "exchange": company.exchange,
+        },
+        rating=rating_dict(company),
+        peers=peers,
+        industry=uni.industry_display.get(key) if key else (company.industry or None),
+        rated_total=sum(1 for c in uni.companies if c.rating),
+    )
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition":
+                 f'attachment; filename="{_slug(company.name)}-esg-ratings-profile.pdf"'},
     )

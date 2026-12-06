@@ -64,9 +64,10 @@ def compose(
         sector = company.get("sector")
         emp = company.get("employees")
         lines.append(
-            f"{name} is a "
-            + (f"{sector.lower()} business " if sector else "business ")
-            + (f"employing {emp:,} people. " if emp else "")
+            f"{name} is a business"
+            + (f" in the {sector.strip().lower()} sector" if sector else "")
+            + (f" employing {emp:,} people" if emp else "")
+            + ". "
             + f"This report covers FY {company.get('year')} and is structured against {standard}."
         )
         if (v := say("totalCo2")):

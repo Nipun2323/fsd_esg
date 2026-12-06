@@ -188,8 +188,8 @@ def _codes_for(codes: list[str], framework: str) -> str:
     return ", ".join(c for c in codes if c.startswith(prefix)) or "—"
 
 
-def _make_painter(company_name: str, year: int, framework: str):
-    label = f"{company_name} · ESG Report FY {year} · {framework}"
+def _make_painter(company_name: str, year: int, framework: str, label: str | None = None):
+    label = label or f"{company_name} · ESG Report FY {year} · {framework}"
 
     def cover(canvas, doc):
         canvas.saveState()
@@ -680,6 +680,254 @@ def build_report_pdf(
     S.append(Paragraph(
         f"{_esc(name)} · ESG Report FY {year} · Prepared against {framework} · "
         f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y')}", st["small"]))
+
+    doc.build(S)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------
+# the ratings profile — for a company with a rating but no figures
+# ---------------------------------------------------------------------
+
+_PILLAR_ROWS = (
+    ("environment", "Environmental"),
+    ("social", "Social"),
+    ("governance", "Governance"),
+    ("total", "Overall"),
+)
+
+
+def _ord(n: float) -> str:
+    n = int(round(n))
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def build_rating_pdf(
+    *, company: dict, rating: dict, peers: list[dict], industry: str | None,
+    rated_total: int,
+) -> bytes:
+    """
+    A report built only from the imported third-party rating.
+
+    `rating` holds {pillar: {score, grade, level, percentile}} plus "as_of".
+    `peers` is the company's industry group, each {name, ticker, id, scores:
+    {pillar: score}, grades: {pillar: grade}}, including the company itself.
+    Every number in it comes from the ratings dataset or is a rank or
+    average computed over that dataset — nothing is estimated.
+    """
+    st = _styles()
+    name = company.get("name", "Company")
+    asof = rating.get("as_of")
+    me = company.get("id")
+
+    buf = io.BytesIO()
+    doc = BaseDocTemplate(
+        buf, pagesize=A4,
+        leftMargin=MARGIN, rightMargin=MARGIN, topMargin=22 * mm, bottomMargin=20 * mm,
+        title=f"{name} ESG Ratings Profile", author="Verdant ESG",
+        subject="ESG ratings profile",
+    )
+    cover_paint, interior = _make_painter(name, 0, "", label=f"{name} · ESG Ratings Profile")
+
+    frame = Frame(MARGIN, 20 * mm, CONTENT_W, PAGE_H - 42 * mm, id="body")
+    doc.addPageTemplates([
+        PageTemplate(id="cover", frames=[frame], onPage=cover_paint),
+        PageTemplate(id="interior", frames=[frame], onPage=interior),
+    ])
+
+    def score(p: str) -> float | None:
+        return (rating.get(p) or {}).get("score")
+
+    def ranked(p: str) -> list[dict]:
+        return sorted(
+            (x for x in peers if x["scores"].get(p) is not None),
+            key=lambda x: -x["scores"][p],
+        )
+
+    def rank_of(p: str) -> tuple[int, int] | None:
+        group = ranked(p)
+        pos = next((i for i, x in enumerate(group, 1) if x["id"] == me), None)
+        return (pos, len(group)) if pos and len(group) > 1 else None
+
+    def avg(p: str) -> float | None:
+        vals = [x["scores"][p] for x in peers if x["scores"].get(p) is not None]
+        return sum(vals) / len(vals) if vals else None
+
+    S: list = []
+
+    # ---------- cover ----------
+    S.append(Spacer(1, 46 * mm))
+    S.append(Paragraph("ENVIRONMENTAL · SOCIAL · GOVERNANCE", st["eyebrow"]))
+    S.append(Paragraph(_esc(name), st["cover_title"]))
+    S.append(Paragraph("ESG Ratings Profile", st["cover_sub"]))
+    S.append(Spacer(1, 4 * mm))
+    meta = " · ".join(x for x in (company.get("ticker"), industry, company.get("exchange")) if x)
+    if meta:
+        S.append(Paragraph(_esc(meta), st["cover_sub"]))
+    S.append(Spacer(1, 60 * mm))
+    S.append(Paragraph(
+        f"Generated {datetime.now(timezone.utc).strftime('%d %B %Y')} · Based on third-party "
+        f"ESG ratings{f' processed {asof}' if asof else ''} · Decision support, not assurance",
+        st["small"]))
+    S.append(NextPageTemplate("interior"))
+    S.append(PageBreak())
+
+    # ---------- at a glance ----------
+    S += _section_head("Summary", "The ratings at a glance", st)
+    tiles = []
+    for p, lbl in (("total", "Overall"), ("environment", "Environmental"),
+                   ("social", "Social"), ("governance", "Governance")):
+        r = rating.get(p) or {}
+        pct = r.get("percentile")
+        note = (f"{_ord(pct)} percentile" if pct is not None and pct >= 1
+                else "bottom 1%" if pct is not None else "")
+        tiles.append((lbl, r.get("grade") or "—", note))
+    S.append(_kpi_strip(tiles, st))
+    S.append(Spacer(1, 6 * mm))
+
+    # A few plain sentences, each traceable to a row in the tables below.
+    lines = []
+    tot = rating.get("total") or {}
+    if tot.get("grade"):
+        rk = rank_of("total")
+        lines.append(
+            f"{name} holds an overall ESG grade of {tot['grade']}"
+            + (f" ({tot['level'].lower()} level)" if tot.get("level") else "")
+            + (f", higher than about {tot['percentile']:.0f}% of the {rated_total} rated "
+               "companies in the dataset" if tot.get("percentile") is not None else "")
+            + (f", and ranks {rk[0]} of {rk[1]} in {industry}" if rk and industry else "")
+            + "."
+        )
+    pillars = [(p, lbl, (rating.get(p) or {}).get("percentile"))
+               for p, lbl in _PILLAR_ROWS[:3]]
+    known = [x for x in pillars if x[2] is not None]
+    if len(known) == 3:
+        best = max(known, key=lambda x: x[2])
+        worst = min(known, key=lambda x: x[2])
+        if best[0] != worst[0]:
+            lines.append(
+                f"Its relative strength is {best[1].lower()} ({_ord(best[2])} percentile); "
+                f"its weakest pillar is {worst[1].lower()} "
+                f"({_ord(worst[2]) + ' percentile' if worst[2] >= 1 else 'bottom 1%'})."
+            )
+    above = [lbl.lower() for p, lbl in _PILLAR_ROWS[:3]
+             if score(p) is not None and avg(p) is not None and score(p) > avg(p)]
+    below = [lbl.lower() for p, lbl in _PILLAR_ROWS[:3]
+             if score(p) is not None and avg(p) is not None and score(p) < avg(p)]
+    def _and(xs: list[str]) -> str:
+        return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+    if industry and len(peers) > 1 and (above or below):
+        bits = []
+        if above:
+            bits.append(f"above the {industry} average on {_and(above)}")
+        if below:
+            bits.append(f"below it on {_and(below)}")
+        lines.append(f"Against its {len(peers)}-company industry group it scores "
+                     + ", and ".join(bits) + ".")
+    for line in lines:
+        S.append(Paragraph(_esc(line), st["lead"]))
+
+    # ---------- breakdown ----------
+    S.append(Paragraph("Rating by pillar", st["h2"]))
+    rows = []
+    for p, lbl in _PILLAR_ROWS:
+        r = rating.get(p) or {}
+        if r.get("grade") is None and r.get("score") is None:
+            continue
+        rk = rank_of(p)
+        a = avg(p)
+        pct = r.get("percentile")
+        rows.append([
+            lbl, r.get("grade") or "—",
+            f"{r['score']:g}" if r.get("score") is not None else "—",
+            r.get("level") or "—",
+            (_ord(pct) if pct >= 1 else "bottom 1%") if pct is not None else "—",
+            f"{rk[0]} of {rk[1]}" if rk else "—",
+            f"{a:.0f}" if a is not None and len(peers) > 1 else "—",
+        ])
+    w = CONTENT_W
+    S.append(_data_table(
+        ["Pillar", "Grade", "Score", "Level", "Percentile", "Industry rank", "Industry avg"],
+        rows, [w * 0.18, w * 0.1, w * 0.1, w * 0.12, w * 0.16, w * 0.17, w * 0.17], st))
+    S.append(Paragraph(
+        f"Percentile: where the score sits among all {rated_total} rated companies in the "
+        "dataset. Industry rank and average: computed over the companies in the same "
+        "industry.", st["small"]))
+
+    bars = [(lbl, score(p)) for p, lbl in _PILLAR_ROWS[:3] if score(p) is not None]
+    if bars:
+        S.append(Spacer(1, 4 * mm))
+        S.append(_figure(1, f"Pillar scores for {name}", st))
+        S.append(_bar_chart(bars, width=CONTENT_W, height=16 * mm * len(bars) / 2 + 10,
+                            color=BRAND))
+
+    # ---------- peers ----------
+    group = ranked("total")
+    if industry and len(group) > 1:
+        S.append(PageBreak())
+        S += _section_head("Peers", f"How {name} compares in {industry}", st)
+        shown = group[:10]
+        if all(x["id"] != me for x in shown):
+            shown = shown + [x for x in group if x["id"] == me]
+        prow = []
+        for x in shown:
+            pos = group.index(x) + 1
+            mark = x["id"] == me
+            cells = [
+                str(pos), (x["name"] + ("  ← this company" if mark else "")),
+                x["grades"].get("total") or "—", f"{x['scores']['total']:g}",
+                x["grades"].get("environment") or "—", x["grades"].get("social") or "—",
+                x["grades"].get("governance") or "—",
+            ]
+            if mark:
+                cells = [Paragraph(f"<b>{_esc(c)}</b>", st["cell_b"]) for c in cells]
+            prow.append(cells)
+        S.append(_data_table(
+            ["#", "Company", "Overall", "Score", "E", "S", "G"], prow,
+            [w * 0.07, w * 0.45, w * 0.11, w * 0.1, w * 0.09, w * 0.09, w * 0.09], st))
+        S.append(Paragraph(
+            f"Ranked by overall score. {len(group)} rated companies in {industry}"
+            + (f"; showing the top 10 and {name}." if len(group) > 10 else "."),
+            st["small"]))
+
+    # ---------- what a full report needs ----------
+    S.append(Spacer(1, 10 * mm))
+    S += _section_head("Next step", "From a rating to a BRSR or CSRD report", st)
+    S.append(Paragraph(_esc(
+        "A rating is an outside view. A BRSR or CSRD report has to be built from the "
+        "company's own figures, and the ratings dataset holds none of them — no energy, "
+        "emissions, water, waste, workforce or board data. Enter them on the Data entry "
+        "page, or upload the company's annual or sustainability report to extract them; "
+        "this button then produces the full report with emissions calculated, framework "
+        "coverage and priorities."), st["body"]))
+    from app.catalogue import METRICS, PILLAR_LABEL
+
+    need = []
+    for p in ("E", "S", "G"):
+        names = [m["label"] for m in METRICS if m["pillar"] == p]
+        need.append([PILLAR_LABEL[p], ", ".join(names)])
+    S.append(_data_table(["Pillar", "Figures needed"], need,
+                         [w * 0.18, w * 0.82], st))
+
+    # ---------- basis ----------
+    S.append(Paragraph("Basis of this profile", st["h2"]))
+    for line in (
+        "Grades, scores and levels come from a third-party public-company ESG ratings "
+        f"dataset{f', last processed {asof}' if asof else ''}, imported unchanged. They "
+        "reflect that provider's methodology at that date and may not match the "
+        "company's current position.",
+        "Percentiles, industry ranks and averages are calculated by this platform over "
+        "the imported dataset.",
+        "A rating is not a BRSR or CSRD disclosure and is not assured. Nothing in this "
+        "profile is estimated or filled in.",
+    ):
+        S.append(Paragraph(f"— {_esc(line)}", st["body"]))
+    S.append(Spacer(1, 6 * mm))
+    S.append(Paragraph(
+        f"{_esc(name)} · ESG Ratings Profile · Generated "
+        f"{datetime.now(timezone.utc).strftime('%d %B %Y')}", st["small"]))
 
     doc.build(S)
     return buf.getvalue()

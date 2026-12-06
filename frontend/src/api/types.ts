@@ -54,6 +54,8 @@ export interface EsgApi {
   generateSection(reportId: number, section: ReportSectionKey, signal?: AbortSignal): Promise<Report>
   saveSection(reportId: number, section: ReportSectionKey, body: string): Promise<Report>
   exportPdf(reportId: number): Promise<Blob>
+  /** One-click PDF for any company: the full report, or a ratings profile. */
+  makeReport(companyId: number, year: number, framework: Framework): Promise<{ blob: Blob; filename: string }>
 
   chat(
     messages: ChatMessage[],

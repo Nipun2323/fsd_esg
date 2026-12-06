@@ -190,6 +190,19 @@ export const httpApi: EsgApi = {
     return res.blob()
   },
 
+  async makeReport(companyId, year, framework) {
+    const res = await fetch(
+      `${BASE}/api/reports/auto?companyId=${companyId}&year=${year}&framework=${framework}`,
+      {
+        method: 'POST',
+        headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {},
+      },
+    )
+    if (!res.ok) throw new ApiError(await readError(res), res.status)
+    const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')
+    return { blob: await res.blob(), filename: match?.[1] ?? `esg-report-${year}.pdf` }
+  },
+
   chat: (messages: ChatMessage[], opts, signal) =>
     request<ChatMessage>('/assistant/chat', {
       method: 'POST',
