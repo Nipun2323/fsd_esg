@@ -16,6 +16,13 @@ RUN pip install -r requirements.txt \
 
 COPY . .
 
+# The startup script. Copied from Windows or out of a zip, it can lose its
+# executable bit or pick up CRLF line endings; either stops the container
+# starting, so both are fixed here. (The API imports the company dataset
+# itself on startup; nothing to run by hand.)
+COPY docker-entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod 755 /usr/local/bin/entrypoint.sh
+
 # Run as a non-root user. Cloud Run, Container Apps and App Runner all
 # accept it, and it is one less thing to fix later.
 RUN useradd --create-home --uid 10001 app && chown -R app:app /app
@@ -25,7 +32,4 @@ USER app
 ENV PORT=8080
 EXPOSE 8080
 
-# The API imports the company dataset itself on first start against an
-# empty database; nothing to run by hand.
-COPY docker-entrypoint.sh /usr/local/bin/entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
