@@ -13,11 +13,11 @@
     "build:pages": "VITE_ROUTER=hash vite build"
   },
   "dependencies": {
+    "lucide-react": "1.61.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router-dom": "7.18.4",
-    "recharts": "3.10.1",
-    "lucide-react": "1.61.0"
+    "react-router-dom": "7.18.7",
+    "recharts": "3.10.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",
