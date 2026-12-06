@@ -105,9 +105,30 @@ def resolve(
 def create(
     payload: CompanyCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ) -> CompanyOut:
-    company = Company(**payload.model_dump())
+    """Add a company that is not in the imported dataset (admins only)."""
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="Only an administrator can add companies")
+    fields = payload.model_dump()
+    fields["name"] = fields["name"].strip()
+    fields["ticker"] = (fields.get("ticker") or "").strip().upper() or None
+    if not fields["name"]:
+        raise HTTPException(status_code=422, detail="Company name is required")
+    clash = db.scalar(
+        select(Company).where(
+            or_(
+                func.lower(Company.name) == fields["name"].lower(),
+                *([Company.ticker == fields["ticker"]] if fields["ticker"] else []),
+            )
+        )
+    )
+    if clash:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{clash.name} already exists. Search for it instead of adding it again.",
+        )
+    company = Company(**fields)
     db.add(company)
     db.commit()
     db.refresh(company)

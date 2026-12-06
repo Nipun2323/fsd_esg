@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowDownRight,
   ArrowRight,
@@ -6,12 +7,15 @@ import {
   Building2,
   FileUp,
   Minus,
+  Plus,
   Search,
   TriangleAlert,
 } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import { formatValue } from '@/lib/calculator'
 import { CompanySearch } from '@/components/CompanySearch'
+import { AddCompanyForm } from '@/components/AddCompany'
+import { useAuth } from '@/lib/auth'
 import { RatingPanel } from '@/components/RatingPanel'
 import {
   EmissionsTrendChart,
@@ -87,6 +91,18 @@ function StatTile({
 
 export default function Dashboard() {
   const { company, dashboard, loading, error, year, framework, selectCompany } = useApp()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  // Set when "Add … as a new company" was picked from the header search.
+  const requested = (location.state as { newCompany?: string } | null)?.newCompany
+  const [adding, setAdding] = useState<string | null>(null)
+  const addingName = adding ?? requested ?? null
+
+  const closeAdd = () => {
+    setAdding(null)
+    if (requested !== undefined) navigate('.', { replace: true, state: null })
+  }
 
   // Nothing is fetched until a company is named — this is the resting
   // state of the app, not an error.
@@ -108,10 +124,37 @@ export default function Dashboard() {
             one.
           </p>
         </div>
-        <CompanySearch onSelect={selectCompany} autoFocus />
-        <p className="mt-4 text-center text-xs text-ink-muted">
-          Try “Disney”, “Tesla”, or a ticker like “DIS”.
-        </p>
+        {addingName !== null && user?.is_admin ? (
+          <AddCompanyForm
+            initialName={addingName}
+            onCancel={closeAdd}
+            onCreated={(c) => {
+              selectCompany(c)
+              navigate('/data', { replace: true })
+            }}
+          />
+        ) : (
+          <>
+            <CompanySearch
+              onSelect={selectCompany}
+              onCreate={user?.is_admin ? (name) => setAdding(name) : undefined}
+              autoFocus
+            />
+            <p className="mt-4 text-center text-xs text-ink-muted">
+              Try “Disney”, “Tesla”, or a ticker like “DIS”.
+            </p>
+            {user?.is_admin && (
+              <div className="mt-6 text-center">
+                <Button onClick={() => setAdding('')}>
+                  <Plus size={14} aria-hidden /> Add a new company
+                </Button>
+                <p className="mt-2 text-xs text-ink-muted">
+                  For a company that is not in the list. You enter its ESG figures next.
+                </p>
+              </div>
+            )}
+          </>
+        )}
       </div>
     )
   }

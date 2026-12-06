@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Building2, Search, X } from 'lucide-react'
+import { Building2, Plus, Search, X } from 'lucide-react'
 import { api } from '@/api/client'
 import type { Company } from '@/types'
 import { Spinner } from './ui'
@@ -15,10 +15,13 @@ export function CompanySearch({
   onSelect,
   autoFocus = false,
   placeholder = 'Search company or ticker…',
+  onCreate,
 }: {
   onSelect: (company: Company) => void
   autoFocus?: boolean
   placeholder?: string
+  /** When set, a search with no match offers to add the company. */
+  onCreate?: (name: string) => void
 }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Company[]>([])
@@ -155,11 +158,24 @@ export function CompanySearch({
       {open && !busy && query.trim() && results.length === 0 && !error && (
         <div className="absolute z-30 mt-1 w-full rounded-lg border border-hairline bg-surface-1 px-3 py-3 text-sm text-ink-2 shadow-lg">
           No company matching “{query.trim()}”.
-          <span className="mt-1 block text-xs text-ink-muted">
-            If no search finds anything, the company list hasn't been imported. In{' '}
-            <code className="font-mono">backend/</code>, run{' '}
-            <code className="font-mono">python -m scripts.import_companies</code> once.
-          </span>
+          {onCreate ? (
+            <button
+              type="button"
+              onClick={() => {
+                const name = query.trim()
+                setQuery('')
+                setOpen(false)
+                onCreate(name)
+              }}
+              className="mt-2 flex w-full items-center gap-1.5 rounded-md border border-hairline px-2.5 py-1.5 text-left text-sm font-medium text-ink transition-colors hover:border-brand hover:bg-surface-2"
+            >
+              <Plus size={14} aria-hidden /> Add “{query.trim()}” as a new company
+            </button>
+          ) : (
+            <span className="mt-1 block text-xs text-ink-muted">
+              Not every company is in the imported list. An administrator can add it.
+            </span>
+          )}
         </div>
       )}
     </div>

@@ -8,7 +8,7 @@ from app.services.company_import import import_if_empty
 
 
 def test_empty_database_is_filled_once():
-    first = import_if_empty()
+    # conftest ran the startup import on the empty test database.
     db = SessionLocal()
     try:
         companies = db.scalar(select(func.count()).select_from(Company))
@@ -17,6 +17,5 @@ def test_empty_database_is_filled_once():
     finally:
         db.close()
     assert companies >= 722 and rated >= 722
-    assert first in (0, 722)  # 0 if another test already filled it
     assert tesla is not None and tesla.name == "Tesla Inc"
     assert import_if_empty() == 0  # never runs twice

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   Bot,
   ClipboardCheck,
@@ -63,6 +63,8 @@ function ThemeToggle() {
 
 function ContextBar() {
   const { company, year, framework, selectCompany, setYear, setFramework } = useApp()
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const select =
     'rounded-lg border border-hairline-strong bg-surface-1 px-2.5 py-1.5 text-sm text-ink transition-colors hover:bg-surface-2 focus:border-brand focus:outline-none'
 
@@ -74,6 +76,14 @@ function ContextBar() {
       <div className="min-w-[220px] flex-1 sm:max-w-sm">
         <CompanySearch
           onSelect={selectCompany}
+          onCreate={
+            user?.is_admin
+              ? (name) => {
+                  selectCompany(null)
+                  navigate('/', { state: { newCompany: name } })
+                }
+              : undefined
+          }
           placeholder={company ? `${company.name} — change…` : 'Search company or ticker…'}
         />
       </div>

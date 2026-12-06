@@ -31,6 +31,14 @@ export interface EsgApi {
   /* companies — the database stays idle until a term is typed */
   searchCompanies(query: string): Promise<Company[]>
   getCompany(companyId: number): Promise<Company>
+  /** Admin only. Adds a company that is not in the imported dataset. */
+  createCompany(input: {
+    name: string
+    industry?: string | null
+    ticker?: string | null
+    country?: string | null
+    employees?: number | null
+  }): Promise<Company>
 
   /* one call per screen */
   getDashboard(companyId: number, year: number, framework: Framework): Promise<Dashboard>

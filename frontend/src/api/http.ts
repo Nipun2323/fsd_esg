@@ -144,6 +144,9 @@ export const httpApi: EsgApi = {
 
   getCompany: (id) => request<Company>(`/companies/${id}`),
 
+  createCompany: (input) =>
+    request<Company>('/companies', { method: 'POST', body: JSON.stringify(input) }),
+
   getDashboard: (id, year, framework: Framework) =>
     request<Dashboard>(`/companies/${id}/dashboard?year=${year}&framework=${framework}`),
 
