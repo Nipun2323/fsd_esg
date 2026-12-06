@@ -1,0 +1,63 @@
+VERDANT ESG - START HERE
+========================
+
+This folder is the complete app: the website (frontend/), the API
+(backend/) and the 722-company dataset (backend/data/companies.csv).
+
+IMPORTANT: the file named .env in this folder holds your PRODUCTION
+passwords and secret key. Keep this zip private. Never upload it to
+GitHub or share it. (Windows may hide .env because it starts with a dot.)
+
+
+A) RUN IT ON YOUR OWN WINDOWS PC
+--------------------------------
+Needs Python 3.11+ (tick "Add python.exe to PATH" when installing)
+and Node.js 20+.
+
+1. Unzip the folder anywhere.
+2. Double-click  start-local.bat
+   (first run sets everything up and takes a minute or two)
+3. Your browser opens http://localhost:5173
+   Sign in:  Admin / 12345
+
+To stop it, close the two "Verdant ESG" windows.
+(The local copy uses its own settings file, backend\.env, which
+start-local.bat creates. The top-level .env is only for the server.)
+
+
+B) DEPLOY IT ON A LINUX SERVER (Ubuntu 24.04 / Debian 12)
+---------------------------------------------------------
+2 GB RAM recommended. On a 1 GB server, add swap first
+(see DEPLOY-DIGITALOCEAN.md, step 4).
+Open ports 22, 80 and 443 in your provider's firewall.
+
+1. Copy the zip to the server (from your PC, in PowerShell):
+     scp fsd_esg-deploy.zip root@YOUR_SERVER_IP:~
+
+2. On the server:
+     sudo apt-get update && sudo apt-get install -y unzip
+     curl -fsSL https://get.docker.com | sudo sh
+     unzip fsd_esg-deploy.zip
+     cd fsd_esg
+
+3. Domain (optional):
+     .env has DOMAIN=:80, which serves the site at http://YOUR_SERVER_IP
+     If you have a domain whose DNS A record points at the server,
+     run  nano .env  and set  DOMAIN=yourdomain.com  for automatic HTTPS.
+
+4. Start it:
+     sudo docker compose -f docker-compose.prod.yml up -d --build
+     sudo docker compose -f docker-compose.prod.yml ps
+   The first build takes a few minutes. db and backend should show
+   (healthy). The 722 companies load by themselves on first start.
+
+5. Open http://YOUR_SERVER_IP (or https://yourdomain.com)
+   Sign in:  Admin  +  the DEFAULT_ADMIN_PASSWORD from .env
+
+Useful later:
+     sudo docker compose -f docker-compose.prod.yml logs -f backend
+     sudo docker compose -f docker-compose.prod.yml down     (stop; keeps data)
+   Never run "down -v" - it deletes the database.
+
+Step-by-step for DigitalOcean: DEPLOY-DIGITALOCEAN.md
+Other clouds: DEPLOY.md (section "One server with Docker Compose").

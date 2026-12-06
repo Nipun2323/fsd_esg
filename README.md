@@ -226,7 +226,11 @@ fsd_esg/
 │   │                      Compliance · ReportBuilder · Settings
 │   └── README.md
 ├── docker-compose.yml     frontend + API + MySQL
+├── docker-compose.prod.yml  one-server production: Caddy + frontend + API + MySQL
 ├── start-local.bat        Windows: one double-click runs the app locally
+├── START-HERE.txt         quick start for the deploy zip
+├── DEPLOY.md              AWS · Azure · Google Cloud · one server
+├── DEPLOY-DIGITALOCEAN.md DigitalOcean droplet, step by step
 └── docs/screenshots/
 ```
 
