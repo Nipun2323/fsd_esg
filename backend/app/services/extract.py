@@ -1,4 +1,4 @@
-"""Pull plain text out of an uploaded report so the model can read it."""
+"""Pull plain text out of an uploaded report so its figures can be matched."""
 
 from __future__ import annotations
 

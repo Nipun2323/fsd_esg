@@ -117,7 +117,6 @@ export function Layout() {
   const [navOpen, setNavOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const { user, logout } = useAuth()
-  const { aiEnabled } = useApp()
 
   return (
     <div className="flex min-h-dvh bg-page">
@@ -178,11 +177,6 @@ export function Layout() {
         </ul>
 
         <div className="space-y-3 p-3">
-          {aiEnabled === false && (
-            <p className="rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-snug text-ink-muted">
-              No Gemini key configured — AI replies fall back to deterministic templates.
-            </p>
-          )}
           {user && (
             <div className="flex items-center gap-2 rounded-lg border border-hairline px-2.5 py-2">
               <span className="min-w-0 flex-1">
@@ -226,7 +220,7 @@ export function Layout() {
             style={{ background: 'var(--brand)' }}
           >
             <Bot size={15} aria-hidden />
-            Ask AI
+            Assistant
           </button>
 
           <div className="order-3 w-full lg:order-2 lg:flex-1">

@@ -24,8 +24,8 @@ Sign in with **`Admin` / `12345`**.
 | **Upload report** | Drop a PDF, spreadsheet or text report; the backend extracts the ESG figures from it |
 | **Data entry** | Forms per pillar, for correcting or completing what was extracted |
 | **Compliance** | Disclosure-by-disclosure mapping for BRSR (Sections A/B/C, nine NGRBC principles, essential vs leadership) and CSRD (all 12 ESRS) |
-| **Report** | Section-by-section AI drafting, editable before PDF export, with the figures each draft used listed underneath |
-| **Settings** | Emission factors with sources; AI status; stated limitations |
+| **Report** | Section-by-section template drafting, editable before PDF export, with the figures each draft used listed underneath |
+| **Settings** | Emission factors with sources; stated limitations |
 
 The **assistant** is reachable from every page. It resolves the company
 from your question — "how is Disney doing on governance?" — and answers
@@ -54,9 +54,9 @@ Every call goes through `EsgApi` in `src/api/types.ts`, implemented once
 in `src/api/http.ts`. The backend's own docs are at
 `http://localhost:8000/docs`.
 
-> Never put the Gemini key in a `VITE_` variable. Vite compiles those
-> into the JavaScript bundle, where anyone can read them. The key lives
-> in `backend/.env`.
+> Never put a secret in a `VITE_` variable. Vite compiles those into
+> the JavaScript bundle, where anyone can read them. Secrets live in
+> `backend/.env`.
 
 ## Deploying
 

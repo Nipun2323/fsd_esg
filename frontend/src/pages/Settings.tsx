@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Check, RotateCcw } from 'lucide-react'
-import { useApp } from '@/lib/store'
 import { DEFAULT_FACTORS, EMISSION_FACTORS } from '@/data/metrics'
 
-import { Badge, Button, Callout, Card, CardHeader, Field, inputClass } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, Field, inputClass } from '@/components/ui'
 
 export default function Settings() {
-  const { aiEnabled } = useApp()
   const [draft, setDraft] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(DEFAULT_FACTORS).map(([k, v]) => [k, String(v)])),
   )
@@ -84,37 +82,6 @@ export default function Settings() {
       <Card>
         <CardHeader title="Backend connection" />
         <div className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-ink">AI</span>
-            <Badge tone={aiEnabled ? 'brand' : 'warning'}>
-              {aiEnabled === null
-                ? 'Unknown'
-                : aiEnabled
-                  ? 'Gemini connected'
-                  : 'No key — deterministic fallback'}
-            </Badge>
-          </div>
-          <Callout title="Enabling Gemini">
-            Get a free key at{' '}
-            <a
-              href="https://aistudio.google.com/app/apikey"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-2"
-            >
-              aistudio.google.com
-            </a>
-            , then set it in <code className="font-mono">backend/.env</code> and restart the
-            API. Without it the AI endpoints return deterministic templates and label
-            themselves as such.
-            <pre className="mt-2 overflow-x-auto rounded-md bg-surface-1 p-3 font-mono text-[11px] leading-relaxed text-ink-2">
-{`GEMINI_API_KEY=your-key-here
-GEMINI_MODEL=gemini-2.5-flash`}
-            </pre>
-            The key stays on the server. Never put it in a{' '}
-            <code className="font-mono">VITE_</code> variable — those are compiled into the
-            JavaScript bundle and readable by anyone who opens the page.
-          </Callout>
           <p className="text-xs leading-relaxed text-ink-2">
             The endpoints the client expects are declared in{' '}
             <code className="font-mono">src/api/types.ts</code>, and the API's own interactive

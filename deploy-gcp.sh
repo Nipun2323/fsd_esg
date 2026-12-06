@@ -49,7 +49,6 @@ note "filesystem is ephemeral: with SQLite, every deploy and every new"
 note "instance starts from an empty database."
 echo
 read -rp "DATABASE_URL (postgres:// or mysql://): " DB_URL
-read -rsp "GEMINI_API_KEY (hidden, blank = templates only): " GEMINI_KEY; echo
 read -rsp "Admin password (hidden, blank = generate): " ADMIN_PW; echo
 [ -n "$ADMIN_PW" ] || { ADMIN_PW=$(python3 -c "import secrets;print(secrets.token_urlsafe(12))"); warn "Generated admin password: $ADMIN_PW"; }
 
@@ -82,7 +81,6 @@ say "Storing secrets in Secret Manager…"
 put_secret fsd-esg-jwt-secret "$JWT_SECRET"
 SECRET_REFS="SECRET_KEY=fsd-esg-jwt-secret:latest"
 [ -n "$DB_URL" ]     && { put_secret fsd-esg-database-url "$DB_URL";  SECRET_REFS="$SECRET_REFS,DATABASE_URL=fsd-esg-database-url:latest"; }
-[ -n "$GEMINI_KEY" ] && { put_secret fsd-esg-gemini-key  "$GEMINI_KEY"; SECRET_REFS="$SECRET_REFS,GEMINI_API_KEY=fsd-esg-gemini-key:latest"; }
 
 # The Cloud Run runtime identity must be allowed to read them. Skipping
 # this is the usual reason a first deploy fails with a permission error
@@ -90,7 +88,7 @@ SECRET_REFS="SECRET_KEY=fsd-esg-jwt-secret:latest"
 PROJECT_NUM=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
 RUNTIME_SA="${PROJECT_NUM}-compute@developer.gserviceaccount.com"
 say "Granting $RUNTIME_SA access to the secrets…"
-for s in fsd-esg-jwt-secret fsd-esg-database-url fsd-esg-gemini-key; do
+for s in fsd-esg-jwt-secret fsd-esg-database-url; do
   gcloud secrets describe "$s" >/dev/null 2>&1 || continue
   gcloud secrets add-iam-policy-binding "$s" \
     --member="serviceAccount:${RUNTIME_SA}" \
@@ -126,10 +124,8 @@ say "Checking the deployment…"
 sleep 5
 if curl -fsS "${URL}/api/health" 2>/dev/null | tee /tmp/esg-health.json | python3 -m json.tool; then
   DB=$(python3 -c "import json;print(json.load(open('/tmp/esg-health.json'))['database'])")
-  AI=$(python3 -c "import json;print(json.load(open('/tmp/esg-health.json'))['ai']['enabled'])")
   echo
   [ "$DB" = "sqlite" ] && warn "database is sqlite — data will not survive a redeploy."
-  [ "$AI" = "False" ]  && warn "AI is off — the key did not reach the container; replies will be templates."
 else
   warn "Health check did not answer yet. Cold start can take a moment; try again:"
   echo "  curl ${URL}/api/health"

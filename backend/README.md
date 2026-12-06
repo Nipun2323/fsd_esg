@@ -1,8 +1,8 @@
 # Backend — Verdant ESG API
 
 FastAPI service behind the React frontend. Authentication, the company
-database, report upload with AI extraction, BRSR/CSRD evaluation,
-report drafting, PDF export, and the chatbot.
+database, report upload with rule-based figure extraction, BRSR/CSRD
+evaluation, report drafting, PDF export, and the assistant.
 
 ## Run it
 
@@ -30,25 +30,21 @@ before this is reachable from anywhere but your own machine.
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./esg.db` | SQLite needs nothing installed. For MySQL: `mysql+pymysql://user:pass@localhost:3306/esg` |
 | `SECRET_KEY` | dev placeholder | Signs JWTs. Generate: `python -c "import secrets;print(secrets.token_urlsafe(48))"` |
-| `GEMINI_API_KEY` | empty | Free key from [aistudio.google.com](https://aistudio.google.com/app/apikey) |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | |
 | `DEFAULT_ADMIN_USERNAME` / `_PASSWORD` | `Admin` / `12345` | Seeded once, on an empty database |
 | `CORS_ORIGINS` | localhost:5173, :4173 | Comma-separated |
 | `MAX_UPLOAD_MB` | `20` | |
 
-### Without a Gemini key
+### No language model
 
-The app runs. Every AI endpoint falls back to a deterministic path and
-flags itself with `usedAi: false`, which the UI shows:
+The backend calls no external AI service and needs no AI key:
 
-- **Extraction** → regex patterns. Finds much less than the model and is
-  easier to fool.
+- **Extraction** → regex patterns over the report text. Only figures
+  stated in plain sentences are found, so review them and enter the rest.
 - **Report drafting** → templates over the real figures.
-- **Chatbot** → keyword routing over the real figures.
+- **Assistant** → keyword routing over the real figures.
 
-Nothing in either path can invent a number. The fallbacks are templates
-over values already in the database; the model prompts pass the figures
-in and forbid inventing others.
+None of these can invent a number: each works only from values already
+in the database or stated in the uploaded report.
 
 ## Layout
 
@@ -66,8 +62,8 @@ backend/
 │   └── services/
 │       ├── calculator.py        ESG formulas
 │       ├── compliance.py        BRSR + CSRD mapping
-│       ├── ai_service.py        all Gemini calls
-│       ├── fallback_narrative.py  no-key deterministic path
+│       ├── metric_extraction.py figures out of report text
+│       ├── narrative.py         report sections + assistant answers
 │       ├── extract.py           PDF/XLSX/CSV → text
 │       └── pdf_service.py       ReportLab
 ├── scripts/
@@ -106,7 +102,7 @@ Do not hand-edit the JSON.
 | `PUT` | `/api/reports/{id}/sections/{key}` | Save a human edit |
 | `POST` | `/api/reports/{id}/export` | PDF |
 | `POST` | `/api/assistant/chat` | Chatbot; resolves the company from the question |
-| `GET` | `/api/meta/metrics` · `/frameworks` · `/ai` | Catalogue and AI status |
+| `GET` | `/api/meta/metrics` · `/frameworks` | Metric catalogue and framework definitions |
 
 Everything except `/api/health` and the two auth entry points requires a
 bearer token. A company login reaches only its own company; the admin

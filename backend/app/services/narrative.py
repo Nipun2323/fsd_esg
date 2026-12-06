@@ -1,10 +1,10 @@
 """
-Deterministic stand-ins used when no Gemini key is configured.
+Report sections and assistant answers, written from the company's own
+figures.
 
-These are templates over the company's real figures — they cannot
-invent a number. Every response that comes from here is flagged
-`used_ai: false` so the UI can say so rather than passing it off as a
-model answer.
+Both are templates over the saved and calculated values, so they cannot
+invent a number: a figure that has not been entered is reported as
+missing rather than estimated.
 """
 
 from app.catalogue import METRICS_BY_KEY
@@ -16,6 +16,16 @@ from app.services.calculator import (
     overall_score,
     score_pillars,
 )
+
+
+SECTION_TITLES = {
+    "executive_summary": "Executive summary",
+    "approach": "Our approach to sustainability",
+    "environmental": "Environmental performance",
+    "social": "Social performance",
+    "governance": "Governance and business conduct",
+    "recommendations": "Priorities for the coming year",
+}
 
 
 def _pct_change(cur: float, prev: float | None) -> str | None:

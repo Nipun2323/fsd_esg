@@ -4,7 +4,7 @@
 
 **ESG reporting automation for small and medium enterprises**
 
-Sign in, pick a company, upload its report. Gemini extracts the ESG figures,
+Sign in, pick a company, upload its report. The backend extracts the ESG figures,
 the backend computes the metrics and maps them onto the disclosure
 requirements, and you get an editable report and a PDF.
 
@@ -19,7 +19,6 @@ Aligned to **India's BRSR** (SEBI format) and the **EU's CSRD / ESRS**.
 ![Python](https://img.shields.io/badge/Python-3.13-3776ab?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL_%2F_SQLite-4479a1?logo=mysql&logoColor=white)
-![Gemini](https://img.shields.io/badge/Gemini-2.5_Flash-8e75b2?logo=googlegemini&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 [![Live demo](https://img.shields.io/badge/Live_demo-fsd--esg.netlify.app-00c7b7?logo=netlify&logoColor=white)](https://fsd-esg.netlify.app)
 
@@ -71,11 +70,11 @@ a drafted narrative grounded in the company's own numbers.
 |---|---|
 | **Authentication** | JWT login and company sign-up. A company account sees only its own data; the admin sees all |
 | **722 companies** | Imported ESG ratings dataset, searchable by name or ticker |
-| **Report upload** | Drop a PDF, spreadsheet or text report. Gemini extracts the ESG figures and merges them into that company's year |
+| **Report upload** | Drop a PDF, spreadsheet or text report. Pattern matching extracts the ESG figures stated in plain sentences and merges them into that company's year |
 | **Dashboard** | Third-party rating with industry benchmark, then headline metrics, year-on-year change and trends once a report is uploaded |
 | **Compliance** | Disclosure-by-disclosure mapping. BRSR Sections A/B/C across the nine NGRBC principles, essential and leadership tiers separated; all twelve ESRS for CSRD |
-| **Report builder** | Gemini drafts each section from the real figures, fully editable, exported as a PDF |
-| **AI chatbot** | Resolves the company from your question and answers only from its saved figures |
+| **Report builder** | Each section is drafted from a template over the real figures, fully editable, exported as a PDF |
+| **Assistant** | Resolves the company from your question and answers only from its saved figures |
 
 Plus: light and dark themes, keyboard-accessible throughout, a table view behind
 every chart, and charts validated for colour-vision deficiency.
@@ -89,10 +88,10 @@ every chart, and charts validated for colour-vision deficiency.
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/compliance.png" alt="Compliance mapping"><br><em>BRSR readiness, disclosure by disclosure</em></td>
-<td width="50%"><img src="docs/screenshots/report.png" alt="Report builder"><br><em>AI drafts, editable before export</em></td>
+<td width="50%"><img src="docs/screenshots/report.png" alt="Report builder"><br><em>Template drafts, editable before export</em></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/assistant.png" alt="AI assistant"><br><em>Assistant, grounded in saved figures</em></td>
+<td width="50%"><img src="docs/screenshots/assistant.png" alt="Assistant"><br><em>Assistant, grounded in saved figures</em></td>
 <td width="50%"><img src="docs/screenshots/data-entry.png" alt="Data entry"><br><em>Data entry by pillar, with CSV import</em></td>
 </tr>
 </table>
@@ -149,19 +148,11 @@ To put it on AWS, Azure or Google Cloud, see **[DEPLOY.md](DEPLOY.md)**.
 For the stack, how the pieces connect and why each was chosen, see
 **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
-### Enabling Gemini
+### No external AI
 
-Free key from [aistudio.google.com](https://aistudio.google.com/app/apikey),
-then in `backend/.env`:
-
-```ini
-GEMINI_API_KEY=your-key-here
-```
-
-Without it everything still runs: extraction falls back to pattern
-matching, drafting and the chatbot to deterministic templates over the
-same figures. Each response is flagged so the UI can say which produced
-it. Neither path can invent a number.
+The app calls no language model and needs no AI key. Extraction is
+pattern matching, and report drafting and the assistant are templates
+over the saved figures, so none of them can invent a number.
 
 ---
 
@@ -180,18 +171,19 @@ it. Neither path can invent a number.
 │  auth · companies · uploads · reports · chat  │
 └──┬────────────┬───────────┬───────────┬───────┘
    ▼            ▼           ▼           ▼
- models    calculator   compliance  ai_service ──► Gemini
-   │        (metrics)   (BRSR/ESRS)      │          │
-   ▼                                     ▼          ▼ no key
-SQLite /                           pdf_service   fallback_narrative
- MySQL                              (ReportLab)   (deterministic)
+ models    calculator   compliance  metric_extraction
+   │        (metrics)   (BRSR/ESRS)   narrative
+   ▼                                  (templates)
+SQLite /                           pdf_service
+ MySQL                              (ReportLab)
 ```
 
 Every frontend call goes through
-[`frontend/src/api/types.ts`](frontend/src/api/types.ts). Every model
-call goes through
-[`backend/app/services/ai_service.py`](backend/app/services/ai_service.py),
-which falls back to deterministic templates when no key is set.
+[`frontend/src/api/types.ts`](frontend/src/api/types.ts). Report
+sections and assistant answers come from
+[`backend/app/services/narrative.py`](backend/app/services/narrative.py),
+and figure extraction from
+[`backend/app/services/metric_extraction.py`](backend/app/services/metric_extraction.py).
 
 The metric catalogue and framework definitions live in the frontend's
 TypeScript and are **generated** into the backend's
@@ -210,8 +202,8 @@ fsd_esg/
 │   │   ├── models.py      7 tables
 │   │   ├── auth.py        bcrypt + JWT
 │   │   ├── routers/       auth · companies · uploads · reports · chat · meta
-│   │   └── services/      calculator · compliance · ai_service
-│   │                      fallback_narrative · extract · pdf_service
+│   │   └── services/      calculator · compliance · narrative
+│   │                      metric_extraction · extract · pdf_service
 │   ├── scripts/           import_companies · sync_catalogue
 │   ├── data/companies.csv 722 companies
 │   └── README.md
@@ -245,8 +237,8 @@ removes the need for CORS.
 
 > **Note** — variables prefixed `VITE_` are compiled into the JavaScript bundle
 > at build time. They are readable by anyone who opens the page, and changing
-> one requires a rebuild. The AI API key belongs in the backend's `.env`, never
-> here.
+> one requires a rebuild. Secrets such as `SECRET_KEY` belong in the backend's
+> `.env`, never here.
 
 ---
 
@@ -326,7 +318,7 @@ date.
 | Frontend | `frontend/src/pages`, `frontend/src/components` |
 | Database | `database.py`, MySQL schema |
 | Calculations & PDF | `calculator.py`, `pdf_service.py` |
-| AI integration | `ai_service.py`, prompts |
+| Extraction & narrative | `metric_extraction.py`, `narrative.py` |
 
 Each module has one job, so the work parallelises without collisions.
 

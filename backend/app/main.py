@@ -8,7 +8,6 @@ from app.auth import seed_default_admin
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.routers import auth, chat, companies, meta, reports, uploads
-from app.services.ai_service import ai_status
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("esg")
@@ -84,15 +83,7 @@ def startup() -> None:
     finally:
         db.close()
 
-    status = ai_status()
     log.info("Database: %s", settings.database_url.split("://")[0])
-    if status["enabled"]:
-        log.info("AI: Gemini (%s)", status["model"])
-    else:
-        log.warning(
-            "AI: no GEMINI_API_KEY — AI endpoints return deterministic templates. "
-            "Free key: https://aistudio.google.com/app/apikey"
-        )
 
 
 @app.get("/api/health")
@@ -100,5 +91,4 @@ def health() -> dict:
     return {
         "status": "ok",
         "database": settings.database_url.split("://")[0],
-        "ai": ai_status(),
     }

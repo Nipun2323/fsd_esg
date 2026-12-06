@@ -198,5 +198,4 @@ export const httpApi: EsgApi = {
       }),
     }),
 
-  aiStatus: () => request('/meta/ai'),
 }

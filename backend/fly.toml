@@ -2,7 +2,7 @@
 #
 #   cd backend
 #   fly launch --no-deploy        # claims the app name, keeps this file
-#   fly secrets set GEMINI_API_KEY=... SECRET_KEY=... DEFAULT_ADMIN_PASSWORD=...
+#   fly secrets set SECRET_KEY=... DEFAULT_ADMIN_PASSWORD=...
 #   fly deploy
 #
 # Fly's Postgres sets DATABASE_URL for you when you attach a database;

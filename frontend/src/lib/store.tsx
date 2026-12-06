@@ -20,7 +20,6 @@ interface AppState {
   dashboard: Dashboard | null
   loading: boolean
   error: string | null
-  aiEnabled: boolean | null
   selectCompany: (company: Company | null) => void
   setYear: (year: number) => void
   setFramework: (f: Framework) => void
@@ -49,7 +48,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [aiEnabled, setAiEnabled] = useState<boolean | null>(null)
 
   useEffect(() => {
     try {
@@ -59,14 +57,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       /* no-op */
     }
   }, [])
-
-  useEffect(() => {
-    if (!user) return
-    api
-      .aiStatus()
-      .then((s) => setAiEnabled(s.enabled))
-      .catch(() => setAiEnabled(null))
-  }, [user])
 
   // Restore the last company, if the account still has access to it.
   useEffect(() => {
@@ -146,13 +136,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dashboard,
       loading,
       error,
-      aiEnabled,
       selectCompany,
       setYear,
       setFramework,
       refresh,
     }),
-    [company, year, framework, dashboard, loading, error, aiEnabled, selectCompany, setFramework, refresh],
+    [company, year, framework, dashboard, loading, error, selectCompany, setFramework, refresh],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

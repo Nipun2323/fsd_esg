@@ -167,6 +167,8 @@ class Upload(Base):
     extracted: Mapped[dict] = mapped_column(JSON, default=dict)
     extraction_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # True when a real model did the extraction, False for the fallback.
+    # Legacy: always False since model calls were removed. Kept because
+    # existing databases have it as NOT NULL with no server default.
     used_ai: Mapped[bool] = mapped_column(Boolean, default=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
@@ -187,7 +189,7 @@ class Report(Base):
     framework: Mapped[str] = mapped_column(String(8))  # BRSR | CSRD
     status: Mapped[str] = mapped_column(String(16), default="draft")
 
-    # [{key, title, body, edited, generatedAt, groundedIn, usedAi}]
+    # [{key, title, body, edited, generatedAt, groundedIn}]
     sections: Mapped[list] = mapped_column(JSON, default=list)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
@@ -215,5 +217,7 @@ class ChatTurn(Base):
     role: Mapped[str] = mapped_column(String(16))  # user | assistant
     content: Mapped[str] = mapped_column(Text)
     citations: Mapped[list] = mapped_column(JSON, default=list)
+    # Legacy: always False since model calls were removed. Kept because
+    # existing databases have it as NOT NULL with no server default.
     used_ai: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

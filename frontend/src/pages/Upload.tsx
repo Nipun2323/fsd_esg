@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CheckCircle2, FileUp, Sparkles, TriangleAlert, Upload as UploadIcon } from 'lucide-react'
+import { CheckCircle2, FileUp, TriangleAlert, Upload as UploadIcon } from 'lucide-react'
 import { api } from '@/api/client'
 import { useApp } from '@/lib/store'
 import { METRICS_BY_KEY } from '@/data/metrics'
@@ -9,7 +9,7 @@ import { Badge, Button, Callout, Card, CardHeader, EmptyState, Spinner } from '@
 const ACCEPT = '.pdf,.txt,.md,.csv,.xlsx,.xlsm,.html'
 
 export default function UploadPage() {
-  const { company, year, refresh, aiEnabled } = useApp()
+  const { company, year, refresh } = useApp()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<UploadResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -59,18 +59,8 @@ export default function UploadPage() {
         The report is read, the ESG figures are extracted from it, and those figures are
         merged into this company's data for FY {year}. A metric the document does not state
         is left out — never recorded as zero. Review everything on the dashboard before you
-        rely on it.
-        {aiEnabled === false && (
-          <>
-            {' '}
-            <strong className="font-semibold text-ink">
-              No Gemini key is configured
-            </strong>
-            , so extraction falls back to pattern matching, which finds far less and is
-            easier to fool. Set <code className="font-mono">GEMINI_API_KEY</code> in{' '}
-            <code className="font-mono">backend/.env</code> for proper extraction.
-          </>
-        )}
+        rely on it. Extraction is pattern matching: it only picks up figures stated in plain
+        sentences, so enter anything it misses on the Data entry page.
       </Callout>
 
       <Card>
@@ -146,14 +136,7 @@ export default function UploadPage() {
                   <TriangleAlert size={15} style={{ color: 'var(--warning)' }} aria-hidden />
                 )}
                 {result.filename}
-                {result.usedAi ? (
-                  <Badge tone="brand">
-                    <Sparkles size={9} className="mr-1 inline" aria-hidden />
-                    AI extracted
-                  </Badge>
-                ) : (
-                  <Badge tone="warning">Pattern matched</Badge>
-                )}
+                <Badge tone="warning">Pattern matched</Badge>
               </span>
             }
             subtitle={`${(result.sizeBytes / 1024).toFixed(0)} KB · ${extractedCount} metric${

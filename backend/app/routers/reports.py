@@ -8,7 +8,7 @@ from app.auth import ensure_company_access, get_current_user
 from app.database import get_db
 from app.models import Company, EsgDataset, Report, User
 from app.schemas import Framework, ReportOut, SectionKey, SectionSaveIn
-from app.services.ai_service import SECTION_TITLES, generate_section
+from app.services.narrative import SECTION_TITLES, compose
 from app.services.pdf_service import build_report_pdf
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
@@ -19,7 +19,7 @@ _ORDER: list[str] = list(SECTION_TITLES)
 def _blank_section(key: str) -> dict:
     return {
         "key": key, "title": SECTION_TITLES[key], "body": "",
-        "edited": False, "generatedAt": None, "groundedIn": [], "usedAi": False,
+        "edited": False, "generatedAt": None, "groundedIn": [],
     }
 
 
@@ -40,6 +40,7 @@ def _reconcile(report: Report) -> bool:
     for key in _ORDER:
         sec = existing.get(key) or _blank_section(key)
         sec["title"] = SECTION_TITLES[key]
+        sec.pop("usedAi", None)  # left over from when a model could draft sections
         rebuilt.append(sec)
     if rebuilt != list(report.sections or []):
         report.sections = rebuilt
@@ -123,7 +124,7 @@ def generate(
     )
     values, previous = _values(db, report.company_id, report.year)
 
-    result = generate_section(
+    result = compose(
         section, _company_ctx(company, report.year), values, previous, report.framework
     )
 
@@ -133,7 +134,6 @@ def generate(
             s.update({
                 "body": result["body"],
                 "groundedIn": result["groundedIn"],
-                "usedAi": result["used_ai"],
                 "generatedAt": datetime.now(timezone.utc).isoformat(),
                 "edited": False,
             })

@@ -228,7 +228,7 @@ export const overallScore = (scores: Score[]) =>
   Math.round(scores.reduce((a, s) => a + s.value, 0) / Math.max(scores.length, 1))
 
 /* ------------------------------------------------------------------
-   Gap detection — AI feature (2) from the outline, done
+   Gap detection — feature (2) from the outline, done
    deterministically so it cannot hallucinate.
 ------------------------------------------------------------------ */
 

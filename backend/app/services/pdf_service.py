@@ -664,30 +664,17 @@ def build_report_pdf(
         S.append(Paragraph(f"— {line}", st["body"]))
 
     drafted = [s for s in sections if s.get("body")]
-    ai_used = sum(1 for s in drafted if s.get("usedAi"))
     S.append(Paragraph("How this report was produced", st["h2"]))
-    if not drafted:
-        how = "No narrative sections have been drafted for this report yet. "
-    elif ai_used == len(drafted):
-        how = (
-            f"All {len(drafted)} narrative sections were drafted by a language model "
-            "from those figures and reviewed before publication. "
-        )
-    elif ai_used:
-        how = (
-            f"{ai_used} of {len(drafted)} narrative sections were drafted by a language "
-            f"model from those figures and reviewed before publication; the other "
-            f"{len(drafted) - ai_used} were produced by a deterministic template. "
-        )
-    else:
-        how = (
-            "The narrative sections were produced by a deterministic template over the "
-            "same figures rather than by a language model. "
-        )
+    how = (
+        "The narrative sections were drafted from a template over those figures and "
+        "then reviewed, so the text cannot introduce a number that is not in the "
+        "underlying data."
+        if drafted
+        else "No narrative sections have been drafted for this report yet."
+    )
     S.append(Paragraph(
-        f"Figures were computed from the data on record for FY {year}. " + how
-        + "In either case the text is constrained to the figures supplied and cannot "
-          "introduce a number that is not in the underlying data.", st["body"]))
+        f"Figures were computed from the data on record for FY {year}. " + how,
+        st["body"]))
 
     S.append(Spacer(1, 6 * mm))
     S.append(Paragraph(

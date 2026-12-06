@@ -100,7 +100,6 @@ export interface UploadResult {
   status: 'pending' | 'parsed' | 'failed'
   extracted: Record<string, number>
   extractionNote: string | null
-  usedAi: boolean
   createdAt: string
 }
 
@@ -217,15 +216,13 @@ export type ReportSectionKey =
 export interface ReportSection {
   key: ReportSectionKey
   title: string
-  /** AI draft, or the user's edit of it. */
+  /** Template draft, or the user's edit of it. */
   body: string
-  /** True once a human has changed the AI text. */
+  /** True once a human has changed the drafted text. */
   edited: boolean
   generatedAt?: string | null
   /** Metric keys the draft was grounded in. */
   groundedIn: string[]
-  /** False when the deterministic fallback produced this, not a model. */
-  usedAi?: boolean
 }
 
 export interface Report {
@@ -249,8 +246,6 @@ export interface ChatMessage {
   /** Metric keys / disclosure codes the answer leaned on. */
   citations?: string[]
   pending?: boolean
-  /** False when the deterministic fallback answered, not a model. */
-  usedAi?: boolean
   /** Which company the backend resolved from the question, if any. */
   companyId?: number | null
   companyName?: string | null

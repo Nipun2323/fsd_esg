@@ -144,7 +144,6 @@ class ReportSectionOut(BaseModel):
     edited: bool = False
     generatedAt: str | None = None
     groundedIn: list[str] = []
-    usedAi: bool = False
 
 
 class ReportOut(BaseModel):
@@ -174,7 +173,6 @@ class UploadOut(BaseModel):
     status: str
     extracted: dict[str, Any]
     extractionNote: str | None = Field(validation_alias="extraction_note")
-    usedAi: bool = Field(validation_alias="used_ai")
     createdAt: datetime = Field(validation_alias="created_at")
 
 
@@ -198,6 +196,5 @@ class ChatOut(BaseModel):
     content: str
     createdAt: str
     citations: list[str] = []
-    usedAi: bool = False
     companyId: int | None = None
     companyName: str | None = None

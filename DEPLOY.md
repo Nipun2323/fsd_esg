@@ -32,8 +32,7 @@ formats these providers hand you (`postgres://`, `postgresql://`,
 ## Recommended: Google Cloud Run
 
 Cheapest and simplest of the three for this shape of app. It scales to
-zero, so an idle demo costs nothing but the database. Your Gemini key
-is already a Google credential, which keeps everything in one console.
+zero, so an idle demo costs nothing but the database.
 
 ### 1. Database
 
@@ -57,7 +56,6 @@ Put the secrets in Secret Manager rather than in the deploy command,
 where they end up in your shell history and the service's config:
 
 ```bash
-printf 'YOUR_GEMINI_KEY'  | gcloud secrets create gemini-key   --data-file=-
 printf 'YOUR_DATABASE_URL' | gcloud secrets create database-url --data-file=-
 python -c "import secrets;print(secrets.token_urlsafe(48))" | gcloud secrets create jwt-secret --data-file=-
 ```
@@ -70,7 +68,7 @@ gcloud run deploy fsd-esg-api \
   --source . \
   --region asia-south1 \
   --allow-unauthenticated \
-  --set-secrets "GEMINI_API_KEY=gemini-key:latest,DATABASE_URL=database-url:latest,SECRET_KEY=jwt-secret:latest" \
+  --set-secrets "DATABASE_URL=database-url:latest,SECRET_KEY=jwt-secret:latest" \
   --set-env-vars "DEFAULT_ADMIN_PASSWORD=pick-something-real,SEED_ON_BOOT=true"
 ```
 
@@ -121,8 +119,8 @@ database, builds `backend/Dockerfile` and gives you a URL.
 1. [render.com](https://render.com) -> **New** -> **Blueprint**
 2. Connect the GitHub repo and pick this one
 3. Render shows what the blueprint will create; approve it
-4. Set the three secrets it asks for: `GEMINI_API_KEY`,
-   `DEFAULT_ADMIN_PASSWORD`, `CORS_ORIGINS`
+4. Set the two secrets it asks for: `DEFAULT_ADMIN_PASSWORD` and
+   `CORS_ORIGINS`
 
 `SECRET_KEY` is generated for you and `DATABASE_URL` is wired to the
 database automatically.
@@ -160,7 +158,6 @@ fly postgres create         # or attach your own database
 fly postgres attach <name>  # sets DATABASE_URL on the app
 
 fly secrets set \
-  GEMINI_API_KEY=your-key \
   SECRET_KEY="$(python3 -c 'import secrets;print(secrets.token_urlsafe(48))')" \
   DEFAULT_ADMIN_PASSWORD=pick-something-real
 
@@ -207,8 +204,7 @@ az containerapp up \
   --location centralindia \
   --source ./backend \
   --ingress external --target-port 8080 \
-  --env-vars GEMINI_API_KEY=secretref:gemini-key \
-             DATABASE_URL=secretref:database-url \
+  --env-vars DATABASE_URL=secretref:database-url \
              SECRET_KEY=secretref:jwt-secret \
              SEED_ON_BOOT=true
 ```
@@ -348,9 +344,8 @@ job and copy it off the server.
       per process
 - [ ] `DEFAULT_ADMIN_PASSWORD` changed from `12345`. The default is in
       this public repository
-- [ ] `GEMINI_API_KEY` in the platform's secret store, never in a
-      `VITE_` variable — those are compiled into the JavaScript bundle
-      and readable by anyone who opens the page
+- [ ] No secret in a `VITE_` variable — those are compiled into the
+      JavaScript bundle and readable by anyone who opens the page
 - [ ] `CORS_ORIGINS` lists the deployed frontend's exact origin
 - [ ] `SEED_ON_BOOT` removed after the first deploy
 - [ ] Health check pointed at `/api/health`
@@ -362,9 +357,7 @@ curl https://your-api-host/api/health
 ```
 
 ```json
-{"status":"ok","database":"postgresql","ai":{"enabled":true,"model":"gemini-3.5-flash"}}
+{"status":"ok","database":"postgresql"}
 ```
 
-`database` should name your managed engine, not `sqlite`. `ai.enabled`
-should be `true` — if it is `false`, the key did not reach the
-container and the app is silently running on deterministic templates.
+`database` should name your managed engine, not `sqlite`.

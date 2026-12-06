@@ -7,7 +7,6 @@ from app.catalogue import (
     METRICS,
     NGRBC_PRINCIPLES,
 )
-from app.services.ai_service import ai_status
 
 router = APIRouter(prefix="/api/meta", tags=["meta"])
 
@@ -25,7 +24,3 @@ def frameworks() -> dict:
         "csrd": {"standards": ESRS_STANDARDS},
     }
 
-
-@router.get("/ai")
-def ai() -> dict:
-    return ai_status()

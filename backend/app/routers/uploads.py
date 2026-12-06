@@ -9,7 +9,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import Company, EsgDataset, Upload, User
 from app.schemas import UploadOut
-from app.services.ai_service import extract_metrics
+from app.services.metric_extraction import extract_metrics
 from app.services.extract import extract_text
 
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
@@ -64,13 +64,12 @@ async def upload_report(
         db.refresh(record)
         raise HTTPException(status_code=422, detail=record.extraction_note)
 
-    result = extract_metrics(text, company.name, year)
+    result = extract_metrics(text)
     values = result["values"]
 
     record.status = "parsed"
     record.extracted = values
     record.extraction_note = result["note"]
-    record.used_ai = result["used_ai"]
 
     if values:
         ds = db.scalar(

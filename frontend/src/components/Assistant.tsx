@@ -40,7 +40,7 @@ function RichText({ text }: { text: string }) {
 }
 
 export function Assistant({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { company, year, aiEnabled } = useApp()
+  const { company, year } = useApp()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -175,14 +175,6 @@ export function Assistant({ open, onClose }: { open: boolean; onClose: () => voi
                   Answers are built from the figures saved for this company and year. If a number
                   has not been entered, it says so rather than estimating one.
                 </p>
-                {aiEnabled === false && (
-                  <p className="mt-2 text-ink-muted">
-                    No Gemini key is configured, so replies are deterministic templates built
-                    from your figures rather than model output. Set{' '}
-                    <code className="font-mono text-[11px]">GEMINI_API_KEY</code> in{' '}
-                    <code className="font-mono text-[11px]">backend/.env</code>.
-                  </p>
-                )}
               </div>
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                 Try asking

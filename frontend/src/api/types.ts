@@ -52,7 +52,6 @@ export interface EsgApi {
     signal?: AbortSignal,
   ): Promise<ChatMessage>
 
-  aiStatus(): Promise<{ enabled: boolean; model: string | null; note: string }>
 }
 
 export class ApiError extends Error {

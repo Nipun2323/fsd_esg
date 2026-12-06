@@ -34,7 +34,6 @@ a state library would be more ceremony than the problem needs.
 | **SQLAlchemy** | 2.1.6 | ORM | One codebase over SQLite, MySQL and PostgreSQL. The engine is a connection-string change, not a rewrite |
 | **Pydantic** | 2.14.1 | Validation | Rejects malformed requests before they reach a handler |
 | **PyJWT + bcrypt** | 2.15.1 / 5.0.0 | Auth | Chosen over `passlib`, which has known friction with bcrypt 5 on Python 3.13 |
-| **google-genai** | 2.33.0 | Gemini | The current SDK. `google-generativeai` is deprecated and prints an end-of-support warning on import |
 | **ReportLab** | 5.1.0 | PDF | What the outline specified. Vector output, no headless browser needed |
 | **pypdf / openpyxl** | 6.21.2 / 3.1.5 | Reading uploads | Pull text out of PDF and Excel reports |
 
@@ -70,16 +69,13 @@ FastAPI  ── CORS: only origins in CORS_ORIGINS are answered
   │
   ├── auth.py        bcrypt verify, JWT issue, per-company access check
   ├── companies.py   search, dashboard (one call per screen)
-  ├── uploads.py     file ──> extract.py ──> ai_service.py ──> esg_datasets
-  ├── reports.py     generate ──> ai_service.py;  export ──> pdf_service.py
-  └── chat.py        resolve company from the question, then ai_service.py
+  ├── uploads.py     file ──> extract.py ──> metric_extraction.py ──> esg_datasets
+  ├── reports.py     generate ──> narrative.py;  export ──> pdf_service.py
+  └── chat.py        resolve company from the question, then narrative.py
         │
         ├──> calculator.py    pure functions, no DB
         ├──> compliance.py    pure functions, no DB
-        │
-        └──> ai_service.py ──> Gemini  (google-genai)
-                   │  on 429 / 404 / 503 / timeout
-                   └──> fallback_narrative.py  (deterministic templates)
+        └──> narrative.py     templates over the saved figures
         │
         ▼
    SQLAlchemy ──> SQLite / PostgreSQL / MySQL
@@ -89,18 +85,13 @@ FastAPI  ── CORS: only origins in CORS_ORIGINS are answered
 
 1. Browser posts the file to `POST /api/uploads` as multipart
 2. `extract.py` turns PDF / XLSX / CSV / TXT into plain text
-3. `ai_service.extract_metrics()` sends that text to Gemini with a
-   prompt that forbids inventing figures and names the exact metric
-   keys and units allowed
-4. The JSON that comes back is **validated against the catalogue** —
-   unknown keys dropped, non-numeric values dropped, booleans coerced
-   to 0/1
-5. Accepted values are merged into `esg_datasets` for that company-year
-6. The dashboard recomputes on the next request
-
-No key configured, or the model fails? Step 3 falls back to regex
-patterns, and the response is flagged `usedAi: false` so the UI can
-label it honestly.
+3. `metric_extraction.extract_metrics()` matches each metric's
+   patterns against that text. A number is taken only when the words
+   around it say what it is, and its unit is converted to the
+   catalogue unit; a metric the text does not state is omitted, never
+   zeroed
+4. Accepted values are merged into `esg_datasets` for that company-year
+5. The dashboard recomputes on the next request
 
 ---
 
@@ -129,16 +120,13 @@ drift impossible.
 Verified: the Python calculator and the TypeScript calculator produce
 identical values — 574.2 / 42.62 / 531.58 tCO₂e, LTIFR 5.29.
 
-### The AI has a deterministic floor
+### No language model
 
-Every model call goes through `ai_service.py`, and every one of them
-has a non-AI fallback in `fallback_narrative.py`. The app never breaks
-because a key is missing, a quota is exhausted or a model is retired.
-
-Crucially, **neither path can invent a number**. The prompts pass real
-figures and forbid others; the fallbacks are templates over the same
-figures. Every response carries `usedAi`, and the UI labels sections
-"AI DRAFT" or "TEMPLATE DRAFT" accordingly.
+The app calls no external AI service. Extraction is pattern matching
+in `metric_extraction.py`; report sections and assistant answers are
+templates in `narrative.py` over the saved and calculated figures. So
+**nothing can invent a number**, and there is no API key, quota or
+retired model to break the app.
 
 ---
 
@@ -155,10 +143,6 @@ MySQL, which needs a server installed before anyone can run the project.
 SQLAlchemy over SQLite means `git clone && pip install && uvicorn`
 works immediately, while one environment variable switches to the real
 database. The outline's requirement is met without the setup tax.
-
-**Gemini behind one module.** The outline said the AI was undecided.
-Isolating every call in `ai_service.py` means swapping provider touches
-one file.
 
 **React Context over a state library.** Two contexts, a handful of
 values. Redux here would be more boilerplate than logic.
@@ -221,9 +205,9 @@ Both are stated in the app and in the PDF rather than left implied.
 ### `VITE_` variables are public
 
 Vite compiles anything prefixed `VITE_` into the JavaScript bundle.
-Readable by anyone who opens the page. **The Gemini key lives in
-`backend/.env` only.** This is the easiest way to leak a key on this
-stack, and the Vercel/Netlify UIs calling them "environment variables"
+Readable by anyone who opens the page. **Secrets such as `SECRET_KEY`
+live in `backend/.env` only.** This is the easiest way to leak a secret
+on this stack, and the Vercel/Netlify UIs calling them "environment variables"
 makes it look safe.
 
 ### SQLite will not survive a container platform
@@ -275,8 +259,8 @@ fsd_esg/
 │   │   └── services/
 │   │       ├── calculator.py          ESG formulas (pure)
 │   │       ├── compliance.py          BRSR + CSRD mapping (pure)
-│   │       ├── ai_service.py          every Gemini call
-│   │       ├── fallback_narrative.py  the no-AI floor
+│   │       ├── metric_extraction.py   figures out of report text
+│   │       ├── narrative.py           report sections + assistant
 │   │       ├── extract.py             PDF/XLSX/CSV to text
 │   │       └── pdf_service.py         ReportLab, 10-page report
 │   ├── scripts/             import_companies · sync_catalogue

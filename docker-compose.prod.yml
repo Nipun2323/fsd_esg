@@ -34,8 +34,6 @@ services:
     environment:
       DATABASE_URL: mysql+pymysql://esg:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@db:3306/esg?charset=utf8mb4
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
       DEFAULT_ADMIN_USERNAME: ${DEFAULT_ADMIN_USERNAME:-Admin}
       DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:?set DEFAULT_ADMIN_PASSWORD in .env}
       # Same origin as the frontend, so no cross-origin caller needs allowing.

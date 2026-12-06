@@ -1,8 +1,8 @@
-"""The no-API-key extractor: a miss is acceptable, a wrong number is not."""
+"""The rule-based extractor: a miss is acceptable, a wrong number is not."""
 
 import pytest
 
-from app.services.ai_service import _parse_extraction, _regex_extract
+from app.services.metric_extraction import _regex_extract, extract_metrics
 
 
 def test_units_are_converted_to_catalogue_units():
@@ -58,6 +58,8 @@ def test_currency_multipliers():
     assert _regex_extract("CSR expenditure was INR 4.2 crore.")["csr_spend"] == 42_000_000
 
 
-def test_model_output_with_thousands_separators_is_kept():
-    parsed = _parse_extraction('{"values": {"employees_total": "6,420", "bogus": 1}, "note": "ok"}')
-    assert parsed["values"] == {"employees_total": 6420.0}
+def test_extract_metrics_reports_what_it_found():
+    out = extract_metrics("Total employees: 6,420. Nothing else is stated.")
+    assert out["values"] == {"employees_total": 6420.0}
+    assert "found 1 metric" in out["note"]
+    assert extract_metrics("   ")["values"] == {}

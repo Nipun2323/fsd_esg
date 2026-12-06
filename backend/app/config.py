@@ -43,21 +43,6 @@ class Settings(BaseSettings):
     default_admin_username: str = "Admin"
     default_admin_password: str = "12345"
 
-    # --- ai -------------------------------------------------------------
-    # Free key from https://aistudio.google.com/app/apikey
-    # Absent, the AI endpoints fall back to deterministic templates and
-    # say so in the response.
-    gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.5-flash"
-    # Hard ceiling on one model call, in seconds. Without it a throttled
-    # or slow response ties up a worker, and enough of those make the
-    # whole API stop answering — including /api/health.
-    gemini_timeout_seconds: int = 45
-    # Tried in order when the configured model is unavailable (404) or
-    # busy (503). Google retires model names and 503s under load, so a
-    # single hard-coded name is a liability.
-    gemini_fallback_models: str = "gemini-3.5-flash,gemini-flash-latest,gemini-3.8-flash"
-
     # --- misc -----------------------------------------------------------
     cors_origins: str = "http://localhost:5173,http://localhost:4173"
     max_upload_mb: int = 20
@@ -87,19 +72,6 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.sqlalchemy_url.startswith("sqlite")
-
-    @property
-    def gemini_model_chain(self) -> list[str]:
-        chain = [self.gemini_model]
-        for m in self.gemini_fallback_models.split(","):
-            m = m.strip()
-            if m and m not in chain:
-                chain.append(m)
-        return chain
-
-    @property
-    def ai_enabled(self) -> bool:
-        return bool(self.gemini_api_key and self.gemini_api_key.strip())
 
 
 @lru_cache

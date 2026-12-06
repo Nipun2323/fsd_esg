@@ -10,7 +10,7 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.models import ChatTurn, Company, EsgDataset, User
 from app.schemas import ChatIn, ChatOut
-from app.services.ai_service import chat as ai_chat
+from app.services.narrative import answer
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
@@ -149,7 +149,6 @@ def chat(
                 "nothing for me to answer from."
             ),
             createdAt=now.isoformat(),
-            usedAi=False,
         )
 
     values, previous, year = _latest_values(db, company.id, payload.year)
@@ -177,10 +176,7 @@ def chat(
         "rating": rating,
     }
 
-    history = [
-        {"role": m.role, "content": m.content} for m in payload.messages[:-1][-6:]
-    ]
-    result = ai_chat(question, ctx, values, previous, history)
+    result = answer(question, ctx, values, previous)
 
     db.add(ChatTurn(company_id=company.id, user_id=user.id, role="user", content=question))
     db.add(
@@ -190,7 +186,6 @@ def chat(
             role="assistant",
             content=result["content"],
             citations=result.get("citations", []),
-            used_ai=result["used_ai"],
         )
     )
     db.commit()
@@ -200,7 +195,6 @@ def chat(
         content=result["content"],
         createdAt=now.isoformat(),
         citations=result.get("citations", []),
-        usedAi=result["used_ai"],
         companyId=company.id,
         companyName=company.name,
     )

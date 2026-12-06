@@ -7,7 +7,7 @@ import type { Report, ReportSectionKey } from '@/types'
 import { Badge, Button, Callout, Card, CardHeader, Spinner } from '@/components/ui'
 
 export default function ReportBuilder() {
-  const { company, year, framework, aiEnabled } = useApp()
+  const { company, year, framework } = useApp()
   const [report, setReport] = useState<Report | null>(null)
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState<ReportSectionKey | 'all' | null>(null)
@@ -148,17 +148,9 @@ export default function ReportBuilder() {
       {error && <Callout tone="warning">{error}</Callout>}
 
       <Callout title="Review before you publish">
-        Drafts are generated from the figures you entered and nothing else. Read every section
-        before export — the model can phrase a correct number misleadingly, and no automated check
-        catches that. Edits you make here are kept and are never overwritten unless you regenerate
-        that section.
-        {aiEnabled === false && (
-          <>
-            {' '}
-            No Gemini key is configured, so the text is assembled from templates rather than a
-            language model — the prose is more rigid, and each section says so.
-          </>
-        )}
+        Drafts are assembled from templates over the figures you entered and nothing else.
+        Read every section before export and add the context only you can give. Edits you make
+        here are kept and are never overwritten unless you regenerate that section.
       </Callout>
 
       <div className="space-y-4">
@@ -172,9 +164,7 @@ export default function ReportBuilder() {
                     {section.title}
                     {section.edited && <Badge tone="brand">Edited</Badge>}
                     {section.generatedAt && !section.edited && (
-                      <Badge tone={section.usedAi ? 'brand' : 'warning'}>
-                        {section.usedAi ? 'AI draft' : 'Template draft'}
-                      </Badge>
+                      <Badge tone="warning">Template draft</Badge>
                     )}
                   </span>
                 }
