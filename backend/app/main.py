@@ -1,7 +1,8 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.auth import seed_default_admin
 from app.config import settings
@@ -20,6 +21,28 @@ app = FastAPI(
         "Interactive docs at /docs."
     ),
 )
+
+
+
+@app.middleware("http")
+async def _errors_as_json(request: Request, call_next):
+    """
+    Turn an unhandled error into a JSON 500 that still carries CORS headers.
+
+    Registered before CORSMiddleware, so it sits inside it. Without it the
+    500 comes from the outermost layer with no CORS headers, the browser
+    blocks it, and the frontend reports "Could not reach the API" for what
+    is really a server bug.
+    """
+    try:
+        return await call_next(request)
+    except Exception:  # noqa: BLE001
+        log.exception("Unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Server error. The backend log has the details."},
+        )
+
 
 # A literal "*" in allow_origins is not usable together with
 # allow_credentials: Starlette then sends `Access-Control-Allow-Origin: *`
