@@ -115,7 +115,11 @@ git clone https://github.com/Nipun2323/fsd_esg.git
 cd fsd_esg
 ```
 
-**Terminal 1 — backend**
+**Windows: double-click `start-local.bat`.** It sets everything up on the first
+run, stops any old copy still running, starts the backend and the website in two
+windows, and opens http://localhost:5173. Close those two windows to stop it.
+
+**Or by hand — Terminal 1, backend**
 
 ```bash
 cd backend
