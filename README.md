@@ -69,12 +69,13 @@ a drafted narrative grounded in the company's own numbers.
 | | |
 |---|---|
 | **Authentication** | JWT login and company sign-up. A company account sees only its own data; the admin sees all |
-| **722 companies** | Imported ESG ratings dataset, searchable by name or ticker |
+| **722 companies** | ESG ratings dataset, loaded automatically on first start, searchable by name or ticker. Admins can add companies that aren't in it |
 | **Report upload** | Drop a PDF, spreadsheet or text report. Pattern matching extracts the ESG figures stated in plain sentences and merges them into that company's year |
 | **Dashboard** | Third-party rating with industry benchmark, then headline metrics, year-on-year change and trends once a report is uploaded |
 | **Compliance** | Disclosure-by-disclosure mapping. BRSR Sections A/B/C across the nine NGRBC principles, essential and leadership tiers separated; all twelve ESRS for CSRD |
+| **Make report** | One click on any company's dashboard downloads a PDF: the full BRSR/CSRD report when figures are on record, or an ESG ratings profile (grades, percentiles, industry rank, peers) when only the rating is |
 | **Report builder** | Each section is drafted from a template over the real figures, fully editable, exported as a PDF |
-| **Assistant** | Resolves the company from your question and answers only from its saved figures |
+| **Assistant** | Answers questions on any of the 42 metrics, ratings, peers and industry leaders, company comparisons, gaps, BRSR/CSRD readiness, trends, priorities and ESG terms, and drafts report sections — from the saved figures and dataset only |
 
 Plus: light and dark themes, keyboard-accessible throughout, a table view behind
 every chart, and charts validated for colour-vision deficiency.
@@ -154,8 +155,9 @@ For the stack, how the pieces connect and why each was chosen, see
 ### No external AI
 
 The app calls no language model and needs no AI key. Extraction is
-pattern matching, and report drafting and the assistant are templates
-over the saved figures, so none of them can invent a number.
+pattern matching, report drafting is templates over the saved figures,
+and the assistant matches questions against the figures, the ratings
+dataset and a fixed glossary — so none of them can invent a number.
 
 ---
 
@@ -183,8 +185,10 @@ SQLite /                           pdf_service
 
 Every frontend call goes through
 [`frontend/src/api/types.ts`](frontend/src/api/types.ts). Report
-sections and assistant answers come from
+sections come from
 [`backend/app/services/narrative.py`](backend/app/services/narrative.py),
+assistant answers from
+[`backend/app/services/assistant.py`](backend/app/services/assistant.py),
 and figure extraction from
 [`backend/app/services/metric_extraction.py`](backend/app/services/metric_extraction.py).
 
@@ -205,8 +209,10 @@ fsd_esg/
 │   │   ├── models.py      7 tables
 │   │   ├── auth.py        bcrypt + JWT
 │   │   ├── routers/       auth · companies · uploads · reports · chat · meta
-│   │   └── services/      calculator · compliance · narrative
+│   │   └── services/      calculator · compliance · narrative · assistant
 │   │                      metric_extraction · extract · pdf_service
+│   │                      company_import
+│   ├── tests/             pytest suite
 │   ├── scripts/           import_companies · sync_catalogue
 │   ├── data/companies.csv 722 companies
 │   └── README.md
@@ -220,6 +226,7 @@ fsd_esg/
 │   │                      Compliance · ReportBuilder · Settings
 │   └── README.md
 ├── docker-compose.yml     frontend + API + MySQL
+├── start-local.bat        Windows: one double-click runs the app locally
 └── docs/screenshots/
 ```
 

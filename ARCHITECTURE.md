@@ -70,12 +70,13 @@ FastAPI  ── CORS: only origins in CORS_ORIGINS are answered
   ├── auth.py        bcrypt verify, JWT issue, per-company access check
   ├── companies.py   search, dashboard (one call per screen)
   ├── uploads.py     file ──> extract.py ──> metric_extraction.py ──> esg_datasets
-  ├── reports.py     generate ──> narrative.py;  export ──> pdf_service.py
-  └── chat.py        resolve company from the question, then narrative.py
+  ├── reports.py     generate ──> narrative.py;  export / auto ──> pdf_service.py
+  └── chat.py        ──> assistant.py (finds named companies, routes the question)
         │
         ├──> calculator.py    pure functions, no DB
         ├──> compliance.py    pure functions, no DB
-        └──> narrative.py     templates over the saved figures
+        ├──> narrative.py     templates over the saved figures
+        └──> assistant.py     question answering over figures, ratings and glossary
         │
         ▼
    SQLAlchemy ──> SQLite / PostgreSQL / MySQL
@@ -123,8 +124,10 @@ identical values — 574.2 / 42.62 / 531.58 tCO₂e, LTIFR 5.29.
 ### No language model
 
 The app calls no external AI service. Extraction is pattern matching
-in `metric_extraction.py`; report sections and assistant answers are
-templates in `narrative.py` over the saved and calculated figures. So
+in `metric_extraction.py`; report sections are templates in
+`narrative.py`, and assistant answers are assembled in `assistant.py`
+from the saved and calculated figures, the ratings dataset and a fixed
+glossary. So
 **nothing can invent a number**, and there is no API key, quota or
 retired model to break the app.
 
@@ -224,14 +227,14 @@ to a managed database before deploying. See `DEPLOY.md`.
 | `DEFAULT_ADMIN_PASSWORD` | `12345` | Published in this repository |
 | `SECRET_KEY` | random per process | Unset means tokens die on restart |
 | `CORS_ORIGINS` | localhost | Must list the deployed frontend's exact origin |
-| `IMPORT_COMPANIES_IF_EMPTY` | `true` | Imports the 722 companies on first start against an empty database |
+| `IMPORT_COMPANIES_IF_EMPTY` | `true` | Loads the 722 companies on startup whenever they aren't all loaded; companies added by hand are kept |
 
 ### Known gaps
 
-- **No automated tests and no CI.** Everything was verified manually.
-  The highest-value addition would be pytest over `calculator.py` and
-  `compliance.py` — pure functions, and every number on screen comes
-  from them.
+- **Tests but no CI.** `backend/tests` holds a pytest suite (calculator,
+  extraction, company import, company creation, assistant, one-click
+  reports, error handling). Nothing runs it automatically on push yet.
+  Run it with `cd backend && pytest`.
 - **MySQL and PostgreSQL paths are unexercised.** The code is
   engine-agnostic and URL normalisation is tested, but only SQLite has
   actually run.
@@ -249,7 +252,7 @@ fsd_esg/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py          FastAPI app, CORS, startup seeding
-│   │   ├── config.py        settings, URL normalisation, model chain
+│   │   ├── config.py        settings, URL normalisation
 │   │   ├── database.py      SQLAlchemy engine
 │   │   ├── models.py        7 tables
 │   │   ├── schemas.py       request/response shapes
@@ -260,10 +263,13 @@ fsd_esg/
 │   │       ├── calculator.py          ESG formulas (pure)
 │   │       ├── compliance.py          BRSR + CSRD mapping (pure)
 │   │       ├── metric_extraction.py   figures out of report text
-│   │       ├── narrative.py           report sections + assistant
+│   │       ├── narrative.py           report sections
+│   │       ├── assistant.py           question answering, no model
+│   │       ├── company_import.py      loads the 722-company dataset
 │   │       ├── extract.py             PDF/XLSX/CSV to text
-│   │       └── pdf_service.py         ReportLab, 10-page report
+│   │       └── pdf_service.py         ReportLab: full report, ratings profile
 │   ├── scripts/             import_companies · sync_catalogue
+│   ├── tests/               pytest suite
 │   └── data/companies.csv   722 companies
 ├── frontend/
 │   └── src/
