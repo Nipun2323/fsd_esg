@@ -38,6 +38,7 @@ export interface EsgApi {
     ticker?: string | null
     country?: string | null
     employees?: number | null
+    currency?: string
   }): Promise<Company>
 
   /* one call per screen */

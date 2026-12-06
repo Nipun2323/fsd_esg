@@ -23,11 +23,12 @@ export function AddCompanyForm({
     ticker: '',
     country: '',
     employees: '',
+    currency: 'INR',
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm({ ...form, [k]: e.target.value })
 
   const submit = async (e: React.FormEvent) => {
@@ -42,6 +43,7 @@ export function AddCompanyForm({
         industry: form.industry.trim() || null,
         ticker: form.ticker.trim() || null,
         country: form.country.trim() || null,
+        currency: form.currency,
         employees: employees !== null && Number.isFinite(employees) ? employees : null,
       })
       onCreated(company)
@@ -83,6 +85,15 @@ export function AddCompanyForm({
           </Field>
           <Field label="Country">
             <input className={inputClass} value={form.country} onChange={set('country')} placeholder="e.g. India" />
+          </Field>
+          <Field label="Reporting currency" hint="Used for CSR spend">
+            <select className={inputClass} value={form.currency} onChange={set('currency')}>
+              {['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'SGD', 'AED'].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
           </Field>
           <Field label="Employees" hint="Optional">
             <input

@@ -7,10 +7,18 @@ import { metricLabel } from '@/lib/calculator'
 import { Spinner } from './ui'
 
 const SUGGESTIONS = [
-  "What's our carbon footprint?",
+  'Give me a summary',
+  'What should we improve first?',
+  'How do we compare to peers?',
   'What data are we missing?',
-  'How ready are we for BRSR?',
-  'Explain the CSRD requirements',
+  'What is Scope 3?',
+]
+
+const SUGGESTIONS_NO_COMPANY = [
+  'Which company has the best ESG rating in Automobiles?',
+  "What is Tesla's social score?",
+  'Compare Apple and Microsoft',
+  'What is double materiality?',
 ]
 
 /** Minimal inline renderer: **bold** and bullet lines. Nothing is parsed as HTML. */
@@ -172,15 +180,17 @@ export function Assistant({ open, onClose }: { open: boolean; onClose: () => voi
                   Grounded in your own data
                 </p>
                 <p>
-                  Answers are built from the figures saved for this company and year. If a number
-                  has not been entered, it says so rather than estimating one.
+                  Answers come from the figures saved for the company, the imported ratings of
+                  the 700+ listed companies, and a built-in ESG glossary. If a number has not
+                  been entered, it says so rather than estimating one. Type{' '}
+                  <strong className="font-semibold text-ink">help</strong> to see what you can ask.
                 </p>
               </div>
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                 Try asking
               </p>
               <div className="flex flex-col gap-1.5">
-                {SUGGESTIONS.map((s) => (
+                {(company ? SUGGESTIONS : SUGGESTIONS_NO_COMPANY).map((s) => (
                   <button
                     key={s}
                     onClick={() => void send(s)}
