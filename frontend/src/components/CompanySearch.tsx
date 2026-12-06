@@ -155,6 +155,11 @@ export function CompanySearch({
       {open && !busy && query.trim() && results.length === 0 && !error && (
         <div className="absolute z-30 mt-1 w-full rounded-lg border border-hairline bg-surface-1 px-3 py-3 text-sm text-ink-2 shadow-lg">
           No company matching “{query.trim()}”.
+          <span className="mt-1 block text-xs text-ink-muted">
+            If no search finds anything, the company list hasn't been imported. In{' '}
+            <code className="font-mono">backend/</code>, run{' '}
+            <code className="font-mono">python -m scripts.import_companies</code> once.
+          </span>
         </div>
       )}
     </div>
