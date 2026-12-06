@@ -1,7 +1,7 @@
 import secrets
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,16 @@ class Settings(BaseSettings):
     # is random per process, so forgetting to set SECRET_KEY invalidates
     # tokens on restart instead of signing everything with a known key.
     secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(48))
+
+    @field_validator("secret_key", mode="before")
+    @classmethod
+    def _blank_secret_means_unset(cls, v):
+        # `cp .env.example .env` leaves SECRET_KEY= blank, which overrides
+        # the default and made every login fail with a 500. Blank gets the
+        # same random per-process key as an absent one.
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return secrets.token_urlsafe(48)
+        return v
     access_token_expire_minutes: int = 60 * 12
     jwt_algorithm: str = "HS256"
 
