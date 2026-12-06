@@ -1,8 +1,8 @@
 """
 Load the ESG ratings dataset into the database.
 
-The API runs this by itself on startup when the companies table is
-empty (see `import_if_empty`). To refresh or load another file by hand:
+The API runs this by itself on startup whenever the dataset is not
+fully loaded (see `import_if_empty`). To refresh or load another file by hand:
     python -m scripts.import_companies [path/to/data.csv]
 
 Idempotent: re-running updates existing rows (matched on ticker, then
@@ -173,24 +173,38 @@ def run(path: Path = DEFAULT_PATH) -> dict:
     return result
 
 
-def import_if_empty() -> int:
+def import_if_empty(path: Path = DEFAULT_PATH) -> int:
     """
-    Load the bundled dataset when there are no companies yet.
+    Load the bundled dataset unless it is already fully loaded.
 
-    Makes a fresh database usable with no manual step. Returns the number
-    of companies created (0 when some already existed). Never raises: a
-    failed import is logged and the API still starts.
+    "Fully loaded" means at least as many rated companies as the file has
+    rows. Checking for an empty table was not enough: a database that
+    already held one hand-added company never got the dataset at all.
+
+    Returns the number of companies created or updated (0 when nothing
+    was needed). Never raises: a failed import is logged and the API
+    still starts.
     """
     Base.metadata.create_all(engine)
-    db = SessionLocal()
     try:
-        if db.scalar(select(func.count()).select_from(Company)):
+        if not path.exists():
+            log.warning("No company dataset at %s; skipping the import.", path)
             return 0
-    finally:
-        db.close()
-    log.info("No companies in the database: importing the bundled dataset (one-off).")
-    try:
-        return run()["created"]
+        rows, _ = _read(path)
+        expected = sum(1 for r in rows if (r.get("name") or "").strip())
+        db = SessionLocal()
+        try:
+            rated = db.scalar(select(func.count()).select_from(CompanyRating)) or 0
+        finally:
+            db.close()
+        if rated >= expected:
+            return 0
+        log.info(
+            "%d of %d companies from the dataset are loaded: importing the rest (one-off).",
+            rated, expected,
+        )
+        result = run(path)
+        return result["created"] + result["updated"]
     except Exception:  # noqa: BLE001
         log.exception("Company import failed; the API will start without the dataset.")
         return 0

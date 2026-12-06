@@ -93,7 +93,22 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict:
+    # The company count makes "search finds nothing" diagnosable from a
+    # browser: 0 here means the dataset never loaded.
+    from sqlalchemy import func, select
+
+    from app.database import SessionLocal
+    from app.models import Company
+
+    db = SessionLocal()
+    try:
+        companies = db.scalar(select(func.count()).select_from(Company))
+    except Exception:  # noqa: BLE001
+        companies = None
+    finally:
+        db.close()
     return {
         "status": "ok",
         "database": settings.database_url.split("://")[0],
+        "companies": companies,
     }
