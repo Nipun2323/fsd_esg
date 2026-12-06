@@ -52,6 +52,12 @@ services:
 
   db:
     image: mysql:8.4
+    # Tuned for a small VM (a 1-2 GB droplet). Performance Schema alone
+    # costs MySQL ~200 MB of RAM and this app does not use it.
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=40
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: esg
@@ -63,8 +69,10 @@ services:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 40s
+      retries: 30
+      # The first start initialises the database, which is slow on a
+      # small VM. Failures in this window don't count.
+      start_period: 180s
     restart: unless-stopped
 
 volumes:

@@ -147,7 +147,7 @@ Or the whole stack including MySQL:
 docker compose up --build        # frontend :8080, API :8000
 ```
 
-To put it on AWS, Azure or Google Cloud, see **[DEPLOY.md](DEPLOY.md)**.
+To put it on AWS, Azure or Google Cloud, see **[DEPLOY.md](DEPLOY.md)**. For a DigitalOcean droplet, step by step, see **[DEPLOY-DIGITALOCEAN.md](DEPLOY-DIGITALOCEAN.md)**.
 
 For the stack, how the pieces connect and why each was chosen, see
 **[ARCHITECTURE.md](ARCHITECTURE.md)**.
