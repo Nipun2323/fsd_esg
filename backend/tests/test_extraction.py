@@ -63,3 +63,16 @@ def test_extract_metrics_reports_what_it_found():
     assert out["values"] == {"employees_total": 6420.0}
     assert "found 1 metric" in out["note"]
     assert extract_metrics("   ")["values"] == {}
+
+
+def test_spreadsheet_rows_match_like_sentences():
+    # How extract.py renders XLSX/CSV rows: cells joined by " | ".
+    got = _regex_extract(
+        "Metric | FY2025 | Unit\n"
+        "Lost-time injuries: | 6 | count\n"
+        "Women in management | 24 | %\n"
+        "Grid electricity purchased | 12,480,000 | kWh"
+    )
+    assert got["ltifr"] == 6
+    assert got["women_in_management_pct"] == 24
+    assert got["electricity_kwh"] == 12_480_000

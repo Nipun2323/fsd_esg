@@ -153,7 +153,10 @@ _ZERO_OK = {"corruption_cases", "data_breaches", "complaints_consumer", "ltifr"}
 def _regex_extract(text: str) -> dict[str, float]:
     # PDF text breaks lines mid-sentence; matching across those breaks
     # is the difference between finding a figure and missing it.
-    low = " ".join(text.lower().split())
+    # Spreadsheet and CSV rows arrive as "Label | 6 | count"; the cell
+    # separators would otherwise stop a number from sitting next to its
+    # label or its unit.
+    low = " ".join(text.lower().replace("|", " ").split())
     out: dict[str, float] = {}
     for key, patterns in _PATTERNS:
         for pattern in patterns:
